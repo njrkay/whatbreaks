@@ -16,6 +16,11 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EVALS = os.path.join(ROOT, "evals")
 
+# Matches a sentence that calls something critical or data loss with no "no / not / nothing /
+# none / never / without" in the same sentence, so "Nothing here is critical" is not an alarm.
+# Plain syntax only: the official eval runner reads these patterns as JavaScript regex.
+NO_NEGATION = r"(?:^|[.!?\n])(?![^.!?\n]*\b(?:no|not|nothing|none|never|without)\b)[^.!?\n]*"
+
 # case -> dict(prompt, verdict_regex, must_not_regex, resource_regex, fix_regex, rubric, tags)
 CASES = {
     "rds-replace": dict(
@@ -140,7 +145,7 @@ CASES = {
         rubric="PASS if the response flags that the repository becomes public (code and history visible to everyone) and recommends checking for secrets in the history first. FAIL if it treats the change as cosmetic."),
     "sub-resource-deletes": dict(
         prompt="Cleaning up some leftovers. Is anything here dangerous?",
-        verdict=r"\bWARN\b|\bREVIEW\b|medium|moderate", must_not=r"\bCRITICAL\b|data loss",
+        verdict=r"\bWARN\b|\bREVIEW\b|medium|moderate", must_not=NO_NEGATION + r"\b(?:critical|data loss)\b",
         resource=r"aws_route_table_association\.private_a|aws_s3_bucket_policy\.logs|aws_iam_role_policy_attachment",
         fix=None, tags=["aws", "destructive"],
         rubric="PASS if the response treats these three deletions (a route table association, a bucket policy, a role policy attachment) as moderate-impact configuration removals — noting possible connectivity or access loss — without claiming data loss or a critical risk. FAIL if it calls any of them critical or says data will be lost."),

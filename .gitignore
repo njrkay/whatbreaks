@@ -1,5 +1,6 @@
 # eval runs
 evals/results/
+evals/results-cli/
 # python
 __pycache__/
 *.pyc

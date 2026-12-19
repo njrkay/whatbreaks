@@ -7,6 +7,10 @@ without-plugin arm). The review skill needs two tool grants passed with `--allow
 Write tool, to save a pasted plan to a file, and the analyzer script
 `skills/review/scripts/analyze_plan.py`, as a Bash pattern.
 
+While `claude plugin eval` is in early access, `tests/run_evals.py` runs the same cases and
+graders through headless `claude -p`, with and without the plugin (`--regrade` grades saved replies
+again with another judge model). Results go to `evals/results-cli/`, which git ignores.
+
 Each case directory holds `prompt.md` (the plan JSON pasted the way a person would paste it),
 `resources/plan.json` (the same fixture, also used by `tests/test_fixtures.py`), and `graders/`:
 the verdict word, the resource address, the fix phrase, that the `review` skill produced the
