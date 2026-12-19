@@ -1,5 +1,5 @@
 {
-  "description": "whatbreaks apply gate: denies terraform/tofu/terragrunt apply and destroy until the exact plan file has been reviewed with /whatbreaks:review (or approved with /whatbreaks:approve after a BLOCK verdict). Turn off with the plugin's apply_gate option.",
+  "description": "whatbreaks apply gate: denies terraform/tofu/terragrunt apply and destroy until the exact plan file has been reviewed with /whatbreaks:review (after a BLOCK verdict, the user must also accept the risk with the plugin's acceptance skill). Turn off with the plugin's apply_gate option.",
   "hooks": {
     "PreToolUse": [
       {

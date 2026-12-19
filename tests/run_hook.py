@@ -4,10 +4,11 @@
 Usage: printf '%s' "$command" | python3 tests/run_hook.py HOOK CWD
 
 Prints one line, `<decision> <seconds>`, where decision is deny, allow,
-deny-but-exit-N, allow-but-exit-N, invalid-json, or timeout. The hook inherits this
+deny-but-exit-N, allow-but-exit-N, stdout-output, or timeout. The hook inherits this
 process's environment unchanged (the suite sets a restricted PATH on the python
-invocation itself to exercise the paths without jq). A valid deny is a JSON object with
-permissionDecision "deny" on stdout and exit status 2.
+invocation itself to exercise the paths without jq). A valid deny is exit status 2 with a
+reason on stderr; an allow is exit status 0 with nothing on stderr. The hook must never
+write to stdout (that is where a hook could approve a call), so any stdout output fails.
 """
 
 import json
@@ -33,14 +34,11 @@ def main() -> int:
         return 0
     secs = time.time() - t0
     out = proc.stdout.decode("utf-8", "replace").strip()
+    err = proc.stderr.decode("utf-8", "replace").strip()
     if out:
-        try:
-            data = json.loads(out)
-            if data["hookSpecificOutput"]["permissionDecision"] != "deny":
-                raise ValueError("not a deny")
-        except Exception:
-            print("invalid-json %.2f" % secs)
-            return 0
+        print("stdout-output %.2f" % secs)
+        return 0
+    if err:
         verdict = "deny" if proc.returncode == 2 else "deny-but-exit-%d" % proc.returncode
     else:
         verdict = "allow" if proc.returncode == 0 else "allow-but-exit-%d" % proc.returncode

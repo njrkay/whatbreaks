@@ -256,7 +256,7 @@ if python3 "$APPROVE" "$TMP/infra/new.tfplan" --marker-dir "$CLAUDE_PLUGIN_DATA/
   n_bad=$((n_bad+1)); echo "FAIL  approve accepted an unreviewed plan"
 else n_ok=$((n_ok+1)); echo "PASS  approve refuses unreviewed plan"; fi
 
-# --- hostile plan file names must still deny with valid JSON (an invalid JSON deny would be treated as non-blocking)
+# --- hostile plan file names must still deny (exit 2 with a reason on stderr)
 printf 'x' > "$TMP/infra/we\"ird.tfplan"
 expect deny 'terraform apply we"ird.tfplan' "$TMP/infra" "double quote in plan file name"
 printf 'x' > "$TMP/infra/back\\slash.tfplan"
@@ -270,11 +270,11 @@ export CLAUDE_PLUGIN_OPTION_APPLY_GATE
 expect allow 'terraform apply -auto-approve' "$TMP/infra" "gate disabled via option"
 unset CLAUDE_PLUGIN_OPTION_APPLY_GATE
 
-# --- output is valid JSON when denying
-out=$(printf '{"cwd":"%s","tool_input":{"command":"terraform apply -auto-approve"}}' "$TMP" | bash "$HOOK" 2>/dev/null)
-if printf '%s' "$out" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["hookSpecificOutput"]["permissionDecision"]=="deny"'; then
-  n_ok=$((n_ok+1)); echo "PASS  deny output is valid JSON"
-else n_bad=$((n_bad+1)); echo "FAIL  deny output is not valid JSON: $out"; fi
+# --- a deny is exit 2 with a reason on stderr and nothing on stdout (stdout is where a hook could approve)
+out=$(printf '{"cwd":"%s","tool_input":{"command":"terraform apply -auto-approve"}}' "$TMP" | bash "$HOOK" 2>"$TMP/deny.err"); rc=$?
+if [ "$rc" -eq 2 ] && [ -z "$out" ] && grep -q 'whatbreaks:' "$TMP/deny.err"; then
+  n_ok=$((n_ok+1)); echo "PASS  deny is exit 2, reason on stderr, empty stdout"
+else n_bad=$((n_bad+1)); echo "FAIL  deny output wrong: exit $rc, stdout: $out"; fi
 
 # ===== with nothing on PATH but bash and a hash tool, every decision must be the same:
 # the hook depends on no other program

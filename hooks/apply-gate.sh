@@ -7,7 +7,7 @@
 #
 # What it reads: the hook's JSON on stdin (tool_input.command, cwd), the plan file named in
 # the command (to hash it), and marker files under ${CLAUDE_PLUGIN_DATA}/reviews. What it
-# writes: a JSON decision on stdout. It never runs terraform, never modifies files, and
+# writes: nothing on stdout; a denial is a message on stderr and exit status 2. It never runs terraform, never modifies files, and
 # never touches the network.
 #
 # Design rules:
@@ -28,19 +28,23 @@
 
 set -u
 LC_ALL=C   # byte-based string operations
-printf -v TAB '\t'; printf -v NL '\n'          # a tab and a newline, as data
-printf -v WORD_CLASS '[%s\\\\ \t]' "\"'"     # where a shell word may end or quoting starts
-printf -v QUOTE_CLASS '[%s\\\\]' "\"'"       # a quote or a backslash
+TAB='	'                                  # a tab (a literal tab character), as data
+NL='
+'                                    # a newline (a literal newline), as data
+WORD_CLASS='["'"'"'\\ 	]'               # where a shell word may end or quoting starts
+QUOTE_CLASS='["'"'"'\\]'                 # a quote or a backslash
 DQ_CLASS='["\\]'                          # inside "...": the closing quote or an escape
 SQ_CLASS="['\\\\]"                        # inside a dollar-quoted word: the closing quote or an escape
 SEP_CLASS='[;|&(){}`]'                     # where a simple command may end
-printf -v BLANK_RUN_END '[! \t]'          # the first character after a run of blanks
-printf -v HD '%s%s' '<' '<'                # the here-document operator, as data (never written out in this file)
-printf -v STEP_IFS '%s\\ \t;&|(){}`' "\"'"  # every character that costs the parsing below a step
-printf -v QUOTE_IFS '%s\\' "\"'"           # quotes and backslashes, for counting
-printf -v DOLLAR '\044'                    # the dollar sign, as data
-printf -v SUBST_OPEN '\044('               # the substitution opener, as data
-printf -v BRACE_OPEN '\044{'               # the brace-expansion opener, as data
+BLANK_RUN_END='[! 	]'                    # the first character after a run of blanks
+HD='<''<'                                 # the here-document operator, as data (never written out in this file)
+STEP_IFS='"'"'"'\ 	;&|(){}`'               # every character that costs the parsing below a step
+QUOTE_IFS='"'"'"'\'                       # quotes and backslashes, for counting
+DOLLAR='$'                                 # the dollar sign, as data
+SUBST_OPEN=$DOLLAR'('                      # the substitution opener, as data
+BRACE_OPEN=$DOLLAR'{'                      # the brace-expansion opener, as data
+BACKSLASH='\'                              # a backslash, as data
+APPROVE_SKILL=/whatbreaks:approve          # the skill that records the user's own acceptance of a BLOCK
 
 # Cost discipline: the hook must finish well inside its timeout on every input, because a
 # timed-out hook does not block. The macOS system shell (3.2) implements `${x//pat/rep}` and `${x##pat}`
@@ -51,20 +55,16 @@ printf -v BRACE_OPEN '\044{'               # the brace-expansion opener, as data
 
 # ---------------------------------------------------------------- output helpers
 deny() {
-  # $1 = reason. Newlines are written as @NL@. The reason is JSON-escaped so that
-  # user-controlled text (a plan file name) can never produce invalid JSON, and the
-  # script exits 2, which blocks the tool call even if the JSON were unreadable.
-  local reason=$1 msg=$1
-  reason=${reason//\\/\\\\}
-  reason=${reason//\"/\\\"}
-  reason=${reason//[[:cntrl:]]/}
-  reason=${reason//@NL@/\\n}
-  msg=${msg//@NL@/ }
-  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' "$reason"
-  printf '%s\n' "$msg" >&2
+  # $1 = reason. Newlines are written as @NL@. The hook blocks the tool call the standard way:
+  # the reason goes to standard error and the script exits 2. It never writes to standard
+  # output, so it has no way to approve a call or change its input.
+  local msg=$1
+  msg=${msg//[[:cntrl:]]/}
+  msg=${msg//@NL@/$NL}
+  echo "$msg" >&2
   exit 2
 }
-allow() { exit 0; }
+no_objection() { exit 0; }   # no output: Claude Code's normal permission flow decides
 
 json_string() {
   # $1 = field name. R = the string value of the first `"name": "..."` pair in INPUT with its
@@ -105,7 +105,7 @@ json_string() {
         n) acc="$acc$NL" ;;
         t) acc="$acc$TAB" ;;
         r|b|f) ;;
-        u) acc="$acc"'\u' ;;                      # \uXXXX is left as written; it cannot form a shell word boundary
+        u) acc="$acc${BACKSLASH}u" ;;             # a JSON u-escape is left as written; it cannot form a shell word boundary
         *) acc="$acc$c" ;;
       esac
     done
@@ -183,7 +183,7 @@ gate_by_hash() {
   case "$M_APPROVED" in [Tt][Rr][Uu][Ee]) return 0 ;; esac
   case "$M_VERDICT$M_STATUS" in
     *[Bb][Ll][Oo][Cc][Kk]*)
-      deny "whatbreaks: the review of $PLANFILE ended in BLOCK (critical findings). Do not work around this. Restate the critical findings to the user; if they still want to apply, they must run /whatbreaks:approve $PLANFILE themselves. Only then is $BIN apply $PLANFILE allowed." ;;
+      deny "whatbreaks: the review of $PLANFILE ended in BLOCK (critical findings). Do not work around this. Restate the critical findings to the user; if they still want to apply, they must run $APPROVE_SKILL $PLANFILE themselves. Only then can $BIN apply $PLANFILE go ahead." ;;
   esac
   case "$M_STATUS" in [Rr][Ee][Vv][Ii][Ee][Ww][Ee][Dd]|[Aa][Pp][Pp][Rr][Oo][Vv][Ee][Dd]) return 0 ;; esac
   deny "whatbreaks: the review marker for $PLANFILE is incomplete (status=$M_STATUS verdict=$M_VERDICT). Re-run /whatbreaks:review $PLANFILE."
@@ -364,20 +364,20 @@ IFS= read -r -d '' INPUT || true
 case "$INPUT" in
   *terraform*|*tofu*|*terragrunt*|*tfenv*|*tgenv*) ;;
   *tf*) ;;
-  *) allow ;;
+  *) no_objection ;;
 esac
 if [ "${#INPUT}" -gt 262144 ]; then
   case "$INPUT" in
     *terraform*|*tofu*|*terragrunt*|*tfenv*|*tgenv*) deny "whatbreaks: hook input is too large (${#INPUT} bytes) to parse safely; run the terraform step on its own." ;;
   esac
-  allow
+  no_objection
 fi
 count_words "$INPUT" "$QUOTE_IFS" 50000
 if [ "$R" -gt 50000 ]; then
   case "$INPUT" in
     *terraform*|*tofu*|*terragrunt*|*tfenv*|*tgenv*) deny "whatbreaks: hook input has too many quotes or escapes to parse safely; run the terraform step on its own." ;;
   esac
-  allow
+  no_objection
 fi
 json_string command; CMD=$R
 
@@ -389,7 +389,7 @@ if [ -z "$CMD" ]; then
         *apply*|*destroy*) deny "whatbreaks: could not read the command from the hook input, so refusing to gate blindly. If this persists, turn the gate off with the apply_gate option and report it." ;;
       esac ;;
   esac
-  allow
+  no_objection
 fi
 
 # Fast path on a de-quoted copy, so terr""aform or terra\form cannot slip past it.
@@ -399,7 +399,7 @@ case "$FAST" in
   *)
     case " $FAST " in
       *[!A-Za-z0-9_./-]tf[!A-Za-z0-9_./-]*) ;;     # the `tf` alias as a word
-      *) allow ;;
+      *) no_objection ;;
     esac ;;
 esac
 
@@ -414,7 +414,7 @@ fi
 on_exit() {
   local rc=$?
   if [ "$rc" -ne 0 ] && [ "$rc" -ne 2 ]; then
-    printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"whatbreaks: hook failed internally (exit %s); refusing to allow a terraform command blindly."}}\n' "$rc"
+    echo "whatbreaks: hook failed internally (exit $rc); refusing to run a terraform command blindly." >&2
     exit 2
   fi
 }
@@ -423,7 +423,7 @@ trap on_exit EXIT
 # User switched the gate off via userConfig (CLAUDE_PLUGIN_OPTION_<OPTION>).
 GATE="${CLAUDE_PLUGIN_OPTION_APPLY_GATE:-${CLAUDE_PLUGIN_OPTION_apply_gate:-true}}"
 case "$GATE" in
-  [Ff][Aa][Ll][Ss][Ee]|0|[Nn][Oo]|[Oo][Ff][Ff]) allow ;;
+  [Ff][Aa][Ll][Ss][Ee]|0|[Nn][Oo]|[Oo][Ff][Ff]) no_objection ;;
 esac
 
 json_string cwd; CWD=$R
@@ -736,7 +736,7 @@ for LINE in "${LINE_ARR[@]+"${LINE_ARR[@]}"}"; do
         PREV_SEG="$SEG"; continue ;;
     esac
 
-    HOWTO="Run the plan and review it first:@NL@  $BIN plan -out=tfplan@NL@  /whatbreaks:review tfplan@NL@then apply that exact file: $BIN apply tfplan. If the review verdict is BLOCK, the user must accept the risk themselves with /whatbreaks:approve tfplan before the apply is allowed."
+    HOWTO="Run the plan and review it first:@NL@  $BIN plan -out=tfplan@NL@  /whatbreaks:review tfplan@NL@then apply that exact file: $BIN apply tfplan. If the review verdict is BLOCK, the user must accept the risk themselves with $APPROVE_SKILL tfplan before the apply can go ahead."
 
     DESTROY=0; AUTO=0; PLANFILE=""
     [ "$SUB" = "destroy" ] && DESTROY=1
@@ -768,10 +768,10 @@ for LINE in "${LINE_ARR[@]+"${LINE_ARR[@]}"}"; do
 
     if [ -z "$PLANFILE" ]; then
       if [ "$DESTROY" -eq 1 ]; then
-        deny "whatbreaks: $BIN destroy is blocked. Create a destroy plan instead:@NL@  $BIN plan -destroy -out=destroy.tfplan@NL@  /whatbreaks:review destroy.tfplan@NL@The verdict will normally be BLOCK (everything is destroyed), so the user must accept it themselves with /whatbreaks:approve destroy.tfplan before $BIN apply destroy.tfplan is allowed."
+        deny "whatbreaks: $BIN destroy is blocked. Create a destroy plan instead:@NL@  $BIN plan -destroy -out=destroy.tfplan@NL@  /whatbreaks:review destroy.tfplan@NL@The verdict will normally be BLOCK (everything is destroyed), so the user must accept it themselves with $APPROVE_SKILL destroy.tfplan before $BIN apply destroy.tfplan can go ahead."
       fi
       if [ "$AUTO" -eq 1 ] || [ "$ENV_ARGS" -eq 1 ] || [ "$PIPED" -eq 1 ] || [ "$REDIRECT_IN" -eq 1 ]; then
-        deny "whatbreaks: $BIN apply with -auto-approve (or an approval injected through a pipe or a variable) and no saved plan file would apply whatever the current plan is, unreviewed. $HOWTO"
+        deny "whatbreaks: $BIN apply that skips Terraform's confirmation prompt (by flag, or with the answer fed in through a pipe or a variable) and names no saved plan file would apply whatever the current plan is, unreviewed. $HOWTO"
       fi
       deny "whatbreaks: $BIN apply without a saved plan file cannot be reviewed before it runs. $HOWTO"
     fi
@@ -802,9 +802,9 @@ for LINE in "${LINE_ARR[@]+"${LINE_ARR[@]}"}"; do
     [ -z "$MARKER_DIR" ] && deny "whatbreaks: no plugin data directory is available (CLAUDE_PLUGIN_DATA is unset), so reviews cannot be verified. Update Claude Code, or turn the gate off with the apply_gate option."
     # The hash tool's output is read by gate_by_hash at the other end of a pipe, which
     # denies (exit 2, carried out of the pipeline) or returns 0 when this apply is allowed.
-    if type sha256sum >/dev/null 2>&1; then
+    if type sha256sum >/dev/null 2>/dev/null; then
       sha256sum "$RESOLVED" | gate_by_hash
-    elif type shasum >/dev/null 2>&1; then
+    elif type shasum >/dev/null 2>/dev/null; then
       shasum -a 256 "$RESOLVED" | gate_by_hash
     else
       deny "whatbreaks: cannot hash $PLANFILE (no sha256sum or shasum on PATH), so the review cannot be verified. $HOWTO"
@@ -815,4 +815,4 @@ for LINE in "${LINE_ARR[@]+"${LINE_ARR[@]}"}"; do
   done
 done
 
-allow
+no_objection

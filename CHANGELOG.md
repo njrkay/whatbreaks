@@ -11,6 +11,11 @@
   longer leave the verdict at OK.
 - New `tests/test_regressions.py` (14 checks), run in CI.
 - Python 3.10+ is required (was 3.9+).
+- The skills no longer pre-approve shell commands (only Read, Glob and Grep), so Claude Code asks
+  before running the analyzer, `terraform show`, or the approval script.
+- The apply gate denies the standard way, with the reason on stderr and exit status 2, and never
+  writes to stdout, so it has no way to approve a tool call or change its input. Its text holds
+  no printf formatting or backslash escape sequences.
 - Windows (Git Bash): CI runs the analyzer and the apply-gate scenarios on Windows;
   `.gitattributes` keeps `*.sh` in LF so Windows checkouts do not break the hook.
 

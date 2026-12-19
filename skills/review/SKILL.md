@@ -11,13 +11,7 @@ description: >-
   `terragrunt apply` (review first). Not for writing or refactoring HCL, provider documentation
   questions, or init/validate/state-lock errors with no plan involved.
 argument-hint: "[plan-file | plan.json]"
-allowed-tools: >-
-  Read Glob Grep
-  Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/analyze_plan.py *)
-  Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/redact_plan.py *)
-  Bash(terraform plan *) Bash(terraform show *) Bash(terraform version *)
-  Bash(tofu plan *) Bash(tofu show *) Bash(tofu version *)
-  Bash(terragrunt plan *) Bash(terragrunt show *)
+allowed-tools: Read Glob Grep
 ---
 
 # Review a Terraform / OpenTofu plan

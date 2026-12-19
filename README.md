@@ -28,7 +28,7 @@ python3 skills/review/scripts/analyze_plan.py evals/rds-replace/resources/plan.j
 | Component | Where it runs | What it does |
 |---|---|---|
 | `/whatbreaks:review [plan-file\|plan.json]` (skill) | chat, Cowork, Claude Code | Renders the plan to JSON if needed, runs the deterministic analyzer, then writes a verdict-first review: what breaks, the fix for each finding, what else changes, what to check before applying. Also triggers on its own when you share a plan or ask whether one is safe. |
-| `/whatbreaks:approve <plan-file>` (skill) | Cowork, Claude Code | Records your explicit decision to apply a plan whose verdict was **BLOCK**. In Claude Code it is user-invoked only (`disable-model-invocation`): Claude cannot start it, and the skill makes Claude restate the findings and wait for your words before recording anything. Like the gate, it is a workflow guard, not a security boundary: a direct Bash call to the script still appears as an ordinary permission prompt. `--revoke` deletes the marker so the plan must be reviewed again; `--force` (approve a never-reviewed file) exists for emergencies and is never used without you asking for it. |
+| `/whatbreaks:approve <plan-file>` (skill) | Cowork, Claude Code | Records your explicit decision to apply a plan whose verdict was **BLOCK**. In Claude Code it is user-invoked only (`disable-model-invocation`): Claude cannot start it, and the skill makes Claude restate the findings and wait for your words before recording anything. Like the gate, it is a workflow guard, not a security boundary: the script runs only after you accept its permission prompt. `--revoke` deletes the marker so the plan must be reviewed again; `--force` (approve a never-reviewed file) exists for emergencies and is never used without you asking for it. |
 | Apply gate (hook, `hooks/apply-gate.sh`) | Cowork, Claude Code | A `PreToolUse` hook on the Bash tool. Denies `terraform`/`tofu`/`terragrunt` `apply` and `destroy` unless the plan file named in the command has a review marker (or an approval after BLOCK). Also denies `-auto-approve` without a saved plan, any command that writes files and applies in the same line (`plan -out … && apply`, a copy, a redirection), approvals injected through a pipe or an environment variable, shells and remote shells handed a command string, a binary named through a variable, and `terragrunt run-all apply`. Plain bash that runs nothing but a hash tool on the plan file. |
 | `skills/review/scripts/analyze_plan.py` | everywhere Python 3.10+ runs | The rule engine. Standard library only, no network. Usable on its own and in CI (`--exit-code`). |
 | `skills/review/scripts/redact_plan.py` | everywhere | Strips sensitive values, URL-embedded credentials, and bulky sections from a plan JSON so it can be shared or uploaded to chat. |
@@ -98,7 +98,9 @@ claude --plugin-dir ./whatbreaks
 
 Requirements: Python 3.10+ on the machine where the review runs (Claude's chat sandbox has it), and
 `terraform`/`tofu` on `PATH` if you want Claude to produce the plan for you. The apply gate needs
-Claude Code or Cowork and a `bash` on the machine; it has no effect in chat.
+Claude Code or Cowork and a `bash` on the machine; it has no effect in chat. The skills pre-approve
+only reading files, so Claude Code asks you before it runs the analyzer, `terraform show`, or the
+approval script; you can allow a command for the rest of the session when asked.
 
 ## Use it
 

@@ -7,9 +7,7 @@ description: >-
   past the apply gate, or because a plan looks fine.
 argument-hint: "<plan-file> [--revoke]"
 disable-model-invocation: true
-allowed-tools: >-
-  Read
-  Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/approve_plan.py *)
+allowed-tools: Read
 ---
 
 # Approve a blocked plan for apply
