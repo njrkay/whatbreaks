@@ -56,7 +56,7 @@ def main() -> int:
         for provider, names in group(types).items():
             lines.append(f"**{provider}:** " + ", ".join(f"`{n}`" for n in names))
             lines.append("")
-    lines += ["## Ports treated as admin/database ports (open to 0.0.0.0/0 => CRITICAL)", "",
+    lines += ["## Ports treated as admin/database ports (open to the internet, i.e. 0.0.0.0/0 or any public /8 or wider => CRITICAL)", "",
               ", ".join(f"{p} ({n})" for p, n in sorted(ap.ADMIN_PORTS.items())), "",
               "Ports 80 and 443 alone are LOW (normal for an internet-facing endpoint); "
               + ", ".join(str(p) for p in sorted(ap.ALT_WEB_PORTS)) + " are HIGH (alternate web ports). ICMP alone is LOW. "

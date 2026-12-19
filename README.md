@@ -30,7 +30,7 @@ python3 skills/review/scripts/analyze_plan.py evals/rds-replace/resources/plan.j
 | `/whatbreaks:review [plan-file\|plan.json]` (skill) | chat, Cowork, Claude Code | Renders the plan to JSON if needed, runs the deterministic analyzer, then writes a verdict-first review: what breaks, the fix for each finding, what else changes, what to check before applying. Also triggers on its own when you share a plan or ask whether one is safe. |
 | `/whatbreaks:approve <plan-file>` (skill) | Cowork, Claude Code | Records your explicit decision to apply a plan whose verdict was **BLOCK**. In Claude Code it is user-invoked only (`disable-model-invocation`): Claude cannot start it, and the skill makes Claude restate the findings and wait for your words before recording anything. Like the gate, it is a workflow guard, not a security boundary: a direct Bash call to the script still appears as an ordinary permission prompt. `--revoke` deletes the marker so the plan must be reviewed again; `--force` (approve a never-reviewed file) exists for emergencies and is never used without you asking for it. |
 | Apply gate (hook, `hooks/apply-gate.sh`) | Cowork, Claude Code | A `PreToolUse` hook on the Bash tool. Denies `terraform`/`tofu`/`terragrunt` `apply` and `destroy` unless the plan file named in the command has a review marker (or an approval after BLOCK). Also denies `-auto-approve` without a saved plan, any command that writes files and applies in the same line (`plan -out … && apply`, a copy, a redirection), approvals injected through a pipe or an environment variable, shells and remote shells handed a command string, a binary named through a variable, and `terragrunt run-all apply`. Plain bash that runs nothing but a hash tool on the plan file. |
-| `skills/review/scripts/analyze_plan.py` | everywhere Python 3.9+ runs | The rule engine. Standard library only, no network. Usable on its own and in CI (`--exit-code`). |
+| `skills/review/scripts/analyze_plan.py` | everywhere Python 3.10+ runs | The rule engine. Standard library only, no network. Usable on its own and in CI (`--exit-code`). |
 | `skills/review/scripts/redact_plan.py` | everywhere | Strips sensitive values, URL-embedded credentials, and bulky sections from a plan JSON so it can be shared or uploaded to chat. |
 
 Those four files plus `skills/approve/scripts/approve_plan.py` are the complete list of code that runs.
@@ -58,7 +58,9 @@ OK means the rules found nothing critical, high, or medium; it does not mean the
   all-ports rules CRITICAL, alternate web ports HIGH, 80/443 or ICMP LOW); public database
   toggles, public bucket ACLs, Lambda URLs without auth, Cloud SQL authorized networks, Azure
   database firewall rules, EKS public endpoints, VM external IPs, internet-facing load balancers,
-  repositories made public.
+  repositories made public. Any public range of /8 or wider (IPv6 /16 or wider), as a CIDR or as
+  an Azure firewall start/end pair, counts as open, so the same exposure split as `0.0.0.0/1` +
+  `128.0.0.0/1` is caught; private ranges such as `10.0.0.0/8` are not.
 - **IAM widening** — new `Action: *` / `Resource: *` statements, `NotAction` / `NotPrincipal`
   allows, service-wide wildcards, `iam:PassRole` on `*`, privilege-escalation actions, trust
   policies assumable by anyone or by other accounts, GitHub OIDC trusts without a `sub` condition,
@@ -71,7 +73,9 @@ OK means the rules found nothing critical, high, or medium; it does not mean the
   scoped by `aws:SourceArn` / `aws:SourceAccount` / `aws:PrincipalOrgID` are reported as INFO/LOW,
   not as alarms. Pre-existing issues are reported separately from ones this plan introduces.
 - **Plan-level** — errored plans, partial plans (`-target`, deferred changes), large blast radius,
-  drift, imports.
+  drift, imports. If a rule crashes on a resource, that is reported as CRITICAL for a data store
+  being deleted or replaced, HIGH for other data-store changes and MEDIUM otherwise, so a crash
+  never leaves the verdict at OK.
 
 Tier catalogue, ports, roles, and rule-ID families:
 [`skills/review/references/resource-catalog.md`](https://github.com/njrkay/whatbreaks/blob/main/skills/review/references/resource-catalog.md).
@@ -92,7 +96,7 @@ For development, straight from a checkout:
 claude --plugin-dir ./whatbreaks
 ```
 
-Requirements: Python 3.9+ on the machine where the review runs (Claude's chat sandbox has it), and
+Requirements: Python 3.10+ on the machine where the review runs (Claude's chat sandbox has it), and
 `terraform`/`tofu` on `PATH` if you want Claude to produce the plan for you. The apply gate needs
 Claude Code or Cowork and a `bash` on the machine; it has no effect in chat.
 
@@ -164,7 +168,7 @@ boundary.
   apply is denied; turn the gate off and review the run's JSON plan from the workspace instead.
 - Windows: the hook needs a `bash` (Git Bash); without one it cannot start, and Claude Code treats
   a hook that fails to start as non-blocking, so the apply proceeds ungated. Commands run through
-  the PowerShell tool are not gated. Tested on Linux and macOS.
+  the PowerShell tool are not gated. Tested on Linux, macOS and Windows (Git Bash).
 - Turn it off with the plugin's **apply_gate** option (`/plugin configure whatbreaks@…` in Claude
   Code). Cowork cannot change plugin options, so there the gate stays on; disable the plugin to
   remove it.
@@ -196,6 +200,7 @@ The short version is in [PRIVACY.md](PRIVACY.md).
 
 ```bash
 PYTHONDONTWRITEBYTECODE=1 python3 tests/test_fixtures.py   # 26 fixture plans with expected verdicts and findings
+python3 tests/test_regressions.py                          # 14 checks for misses fixed since 0.1.0
 bash tests/test_hook.sh                                    # 184 apply-gate scenarios, including known bypass shapes
 python3 tests/check_submission.py                          # the directory's pre-submission rules
 claude plugin validate .                                   # manifest and component checks
@@ -209,7 +214,8 @@ what produced the answer, plus an LLM rubric on the explanation. Fixtures are ge
 `tests/gen_fixtures.py` with Terraform's real `after_unknown` shapes and contain no real
 identifiers. Last verified: the nine smoke-tagged cases score 1.0 (9/9) on Claude Code 2.1.283 with no Bash
 grant (the manual review path; the container used has no sandbox backend for Bash). CI runs the
-analyzer tests on Python 3.9 and 3.12 and the hook tests on Ubuntu and macOS (bash 3.2, BSD sed).
+analyzer tests on Python 3.10 and 3.13 (Linux and Windows) and the hook tests on Ubuntu, macOS
+(bash 3.2, BSD sed) and Windows (Git Bash).
 
 ## Troubleshooting
 
@@ -220,7 +226,10 @@ analyzer tests on Python 3.9 and 3.12 and the hook tests on Ubuntu and macOS (ba
   reads. Plan, review, then apply as separate commands.
 - **The gate denies but you already reviewed** — the review was probably run on a JSON without
   `--plan-file`, so no marker matches the binary file. Re-run `/whatbreaks:review <plan-file>`.
-- **`python3: command not found`** — install Python 3.9+ or use the manual review path (Claude falls
+- **Errors mentioning `\r` on Windows** (such as `$'\r': command not found`) — the hook scripts
+  were checked out with Windows line endings, so the gate cannot run. Reinstall the plugin or
+  re-clone the repository; its `.gitattributes` now keeps `*.sh` in LF.
+- **`python3: command not found`** — install Python 3.10+ or use the manual review path (Claude falls
   back to `references/reading-a-plan.md`).
 - **The review says the JSON is state, not a plan** — `terraform show -json` with no file argument
   prints state; run `terraform plan -out=tfplan` first and pass `tfplan` to `show -json`.

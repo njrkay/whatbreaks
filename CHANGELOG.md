@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.0 — 2026-12-19
+
+- Network rules treat any public range of /8 or wider (IPv6 /16 or wider) as open to the
+  internet, so `0.0.0.0/0` split into halves or quarters is no longer rated OK. The check uses an
+  explicit list of non-internet blocks, so results are the same on every Python version. Azure
+  database firewall rules given as start/end addresses get the same check.
+- A rule that crashes on a resource is reported as CRITICAL for a data store being deleted or
+  replaced, HIGH for other data-store changes and MEDIUM otherwise (was INFO), so a crash can no
+  longer leave the verdict at OK.
+- New `tests/test_regressions.py` (14 checks), run in CI.
+- Python 3.10+ is required (was 3.9+).
+- Windows (Git Bash): CI runs the analyzer and the apply-gate scenarios on Windows;
+  `.gitattributes` keeps `*.sh` in LF so Windows checkouts do not break the hook.
+
 ## 0.1.0 — 2026-09-27
 
 First release.
