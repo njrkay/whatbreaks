@@ -19,6 +19,8 @@ jobs:
       - run: pip install pyyaml==6.0.2
       - name: Analyzer fixtures
         run: python3 tests/test_fixtures.py
+      - name: Analyzer regressions
+        run: python3 tests/test_regressions.py
       - name: Generated files are up to date
         run: |
           python3 tests/gen_fixtures.py >/dev/null

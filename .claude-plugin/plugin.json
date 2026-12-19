@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "description": "Reviews a Terraform, OpenTofu, or Terragrunt plan before you apply it: what is destroyed or replaced (and whether data is lost), what opens to the internet, which protections or IAM limits are loosened, ranked by severity with a fix for each. Bundled offline analyzer; nothing leaves your machine. In Claude Code and Cowork an apply gate refuses terraform apply until that exact plan file has been reviewed.",
   "author": {
-    "name": "njrkay",
+    "name": "Karthik Renganathan",
     "url": "https://github.com/njrkay"
   },
   "homepage": "https://github.com/njrkay/whatbreaks",

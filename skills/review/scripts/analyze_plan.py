@@ -979,8 +979,27 @@ def _as_list(v: Any) -> list:
     return [v]
 
 
+# Any range this wide is treated as "the internet": it catches 0.0.0.0/0 split into
+# halves (0.0.0.0/1 + 128.0.0.0/1) or quarters, which the literal match missed.
+WIDE_V4_PREFIX = 8
+WIDE_V6_PREFIX = 16
+
+
 def _is_open(cidr: Any) -> bool:
-    return isinstance(cidr, str) and cidr.strip().lower() in OPEN_CIDRS
+    if not isinstance(cidr, str):
+        return False
+    c = cidr.strip().lower()
+    if c in OPEN_CIDRS:
+        return True
+    try:
+        import ipaddress
+        net = ipaddress.ip_network(c, strict=False)
+    except ValueError:
+        return False
+    if net.is_private:
+        return False
+    limit = WIDE_V4_PREFIX if net.version == 4 else WIDE_V6_PREFIX
+    return net.prefixlen <= limit
 
 
 def _port_range(from_port: Any, to_port: Any, protocol: Any) -> tuple[int, int, bool]:
@@ -1901,7 +1920,9 @@ def analyze(plan: dict) -> dict:
             try:
                 findings.extend(rule(ch))
             except Exception as exc:  # a broken rule must not hide the rest of the report
-                findings.append(Finding("WB-X000", "INFO", "analyzer", ch.address, ch.type, ch.kind,
+                # A crash on a data store must not leave the verdict at OK.
+                sev = "HIGH" if ch.type in DATA_TYPES else "MEDIUM"
+                findings.append(Finding("WB-X000", sev, "analyzer", ch.address, ch.type, ch.kind,
                                         f"Rule {rule.__name__} failed", f"{type(exc).__name__}: {exc}",
                                         "Review this resource manually.", {}))
     findings.extend(rule_plan_level(plan, changes))
