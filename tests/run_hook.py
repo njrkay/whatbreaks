@@ -11,6 +11,7 @@ permissionDecision "deny" on stdout and exit status 2.
 """
 
 import json
+import os
 import subprocess
 import sys
 import time
@@ -25,7 +26,7 @@ def main() -> int:
     })
     t0 = time.time()
     try:
-        proc = subprocess.run(["bash", hook], input=payload.encode("utf-8"),
+        proc = subprocess.run([os.environ.get("HOOK_BASH") or "bash", hook], input=payload.encode("utf-8"),
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=25)
     except subprocess.TimeoutExpired:
         print("timeout %.2f" % (time.time() - t0))

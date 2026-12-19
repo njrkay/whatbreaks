@@ -32,7 +32,7 @@ import re
 import sys
 from typing import Any, Iterable
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 SEVERITIES = ("CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO")
 SEV_RANK = {s: i for i, s in enumerate(SEVERITIES)}
@@ -979,8 +979,46 @@ def _as_list(v: Any) -> list:
     return [v]
 
 
+# Any range this wide is treated as "the internet": it catches 0.0.0.0/0 split into
+# halves (0.0.0.0/1 + 128.0.0.0/1) or quarters, which the literal match missed.
+WIDE_V4_PREFIX = 8
+WIDE_V6_PREFIX = 16
+# Non-internet blocks, listed explicitly: ipaddress.is_private differs between Python versions
+# (before 3.11.10 / 3.12.4 it only checks a network's first and last address, so 0.0.0.0/1 counts
+# as private on 3.10).
+NON_INTERNET_NETS = ("0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16",
+                     "172.16.0.0/12", "192.168.0.0/16", "224.0.0.0/4", "240.0.0.0/4",
+                     "::1/128", "fc00::/7", "fe80::/10", "ff00::/8")
+
+
 def _is_open(cidr: Any) -> bool:
-    return isinstance(cidr, str) and cidr.strip().lower() in OPEN_CIDRS
+    if not isinstance(cidr, str):
+        return False
+    c = cidr.strip().lower()
+    if c in OPEN_CIDRS:
+        return True
+    import ipaddress
+    try:
+        net = ipaddress.ip_network(c, strict=False)
+    except ValueError:
+        return False
+    for block in NON_INTERNET_NETS:
+        other = ipaddress.ip_network(block)
+        if net.version == other.version and net.subnet_of(other):
+            return False
+    limit = WIDE_V4_PREFIX if net.version == 4 else WIDE_V6_PREFIX
+    return net.prefixlen <= limit
+
+
+def _range_is_open(start: str, end: str) -> bool:
+    """True if a start/end address range contains an internet-wide block (see _is_open)."""
+    import ipaddress
+    try:
+        lo, hi = ipaddress.ip_address(start.strip()), ipaddress.ip_address(end.strip())
+        nets = ipaddress.summarize_address_range(lo, hi)
+        return any(_is_open(str(n)) for n in nets)
+    except (ValueError, TypeError):
+        return False
 
 
 def _port_range(from_port: Any, to_port: Any, protocol: Any) -> tuple[int, int, bool]:
@@ -1297,10 +1335,12 @@ def rule_network(ch: Change) -> list[Finding]:
                    "azurerm_mariadb_firewall_rule", "azurerm_sql_firewall_rule", "azurerm_redis_firewall_rule"):
         start, end = str(a.get("start_ip_address") or a.get("start_ip") or ""), str(a.get("end_ip_address") or a.get("end_ip") or "")
         was = (str(b.get("start_ip_address") or b.get("start_ip") or ""), str(b.get("end_ip_address") or b.get("end_ip") or ""))
-        if start == "0.0.0.0" and end in ("255.255.255.255", "0.0.0.0") and (ch.kind == "create" or was != (start, end)):
+        azure_only = start == "0.0.0.0" and end == "0.0.0.0"
+        if (azure_only or _range_is_open(start, end)) and (ch.kind == "create" or was != (start, end)):
             label = ("Azure-services-only rule (0.0.0.0-0.0.0.0): any Azure tenant's resources can connect"
-                     if end == "0.0.0.0" else "the entire IPv4 internet can connect")
-            out.append(Finding("WB-N006", "CRITICAL" if end != "0.0.0.0" else "HIGH", "exposure", ch.address,
+                     if azure_only else "the entire IPv4 internet can connect"
+                     if (start, end) == ("0.0.0.0", "255.255.255.255") else "a wide public slice of the internet can connect")
+            out.append(Finding("WB-N006", "HIGH" if azure_only else "CRITICAL", "exposure", ch.address,
                                ch.type, ch.kind, "Database firewall opened to the internet",
                                f"`{ch.address}` allows {start}–{end}: {label}.",
                                "Restrict to specific client ranges or use private endpoints / VNet rules.",
@@ -1901,7 +1941,12 @@ def analyze(plan: dict) -> dict:
             try:
                 findings.extend(rule(ch))
             except Exception as exc:  # a broken rule must not hide the rest of the report
-                findings.append(Finding("WB-X000", "INFO", "analyzer", ch.address, ch.type, ch.kind,
+                # A crash on a data store must not leave the verdict at OK; deleting or replacing one
+                # would have been CRITICAL had the rule worked, so treat it that way.
+                is_data = classify_type(ch.type) == "data"
+                sev = ("CRITICAL" if is_data and ch.kind in ("delete", "replace")
+                       else "HIGH" if is_data else "MEDIUM")
+                findings.append(Finding("WB-X000", sev, "analyzer", ch.address, ch.type, ch.kind,
                                         f"Rule {rule.__name__} failed", f"{type(exc).__name__}: {exc}",
                                         "Review this resource manually.", {}))
     findings.extend(rule_plan_level(plan, changes))

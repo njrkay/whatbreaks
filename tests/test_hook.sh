@@ -15,6 +15,11 @@ mkdir -p "$TMP/infra"
 n_ok=0; n_bad=0; SLOWEST=0.00; SLOWEST_LABEL=""
 
 PY=$(command -v python3)
+# The bash that runs this suite also runs the hook. On Windows a bare "bash" from Python
+# can resolve to System32\bash.exe (WSL) instead of Git Bash, so pass a native path.
+HOOK_BASH="$BASH"
+if command -v cygpath >/dev/null 2>&1; then HOOK_BASH=$(cygpath -w "$BASH"); fi
+export HOOK_BASH
 run_hook() {
   # $1 = command, $2 = cwd -> prints "<decision> <seconds>". HOOK_PATH, when set, is the
   # PATH the runner and the hook see (see the restricted-PATH block).
@@ -273,6 +278,11 @@ else n_bad=$((n_bad+1)); echo "FAIL  deny output is not valid JSON: $out"; fi
 
 # ===== with nothing on PATH but bash and a hash tool, every decision must be the same:
 # the hook depends on no other program
+# Skipped under Git Bash on Windows: it cannot symlink, and its tools do not run when
+# copied out of the Git install, so a PATH holding only bash and a hash tool cannot be built.
+if command -v cygpath >/dev/null 2>&1; then
+  echo "SKIP  bare-PATH scenarios (Git Bash tools cannot run outside the Git install)"
+else
 FB=$(mktemp -d)
 for b in bash sha256sum shasum; do p=$(command -v "$b" 2>/dev/null) && ln -s "$p" "$FB/$b"; done
 cp "$ROOT/evals/clean-plan/resources/plan.json" "$TMP/infra/ok2.tfplan"
@@ -295,6 +305,7 @@ expect deny  "echo $(yes 'a' | head -n 3900 | tr '\n' ' ')&& terraform apply tfp
 expect deny  "$(yes 'true' | head -n 290; printf 'terraform apply tfplan')" "$TMP/infra" "bare PATH: hundreds of lines"
 unset HOOK_PATH
 rm -rf "$FB"
+fi
 
 echo
 echo "slowest scenario: ${SLOWEST}s (${SLOWEST_LABEL})"

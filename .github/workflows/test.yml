@@ -3,12 +3,17 @@ name: test
 on:
   push:
   pull_request:
+defaults:
+  run:
+    shell: bash
 jobs:
   analyzer:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
-        python: ["3.9", "3.12"]
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.10", "3.13"]
     env:
       PYTHONDONTWRITEBYTECODE: "1"
     steps:
@@ -19,23 +24,32 @@ jobs:
       - run: pip install pyyaml==6.0.2
       - name: Analyzer fixtures
         run: python3 tests/test_fixtures.py
+      - name: Analyzer regressions
+        run: python3 tests/test_regressions.py
       - name: Generated files are up to date
+        if: runner.os == 'Linux'
         run: |
           python3 tests/gen_fixtures.py >/dev/null
           python3 tests/gen_reference.py >/dev/null
           python3 tests/gen_evals.py >/dev/null
           git diff --exit-code -- evals skills/review/references/resource-catalog.md
       - name: Directory pre-submission rules
+        if: runner.os == 'Linux'
         run: python3 tests/check_submission.py
   hook:
     strategy:
+      fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]   # macOS = bash 3.2 and BSD sed/awk/tr
+        # macOS = bash 3.2 and BSD sed/awk/tr; Windows = Git Bash
+        os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     env:
       PYTHONDONTWRITEBYTECODE: "1"
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
       - name: Apply gate scenarios
         run: bash tests/test_hook.sh
   validate:

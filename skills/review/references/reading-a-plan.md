@@ -89,7 +89,10 @@ Phrases to search for, in priority order (these are the exact strings Terraform 
 Then apply the same checks as the JSON path: for each destroyed/replaced resource, rate by tier;
 for updates, look for protection flags turning off (`deletion_protection`, `skip_final_snapshot`,
 `force_destroy`, `backup_retention_period`, public-access-block flags, `enable_logging`), for
-security-group / firewall / NSG rules gaining `0.0.0.0/0`, `::/0`, or `*` sources, and for IAM
+security-group / firewall / NSG rules gaining internet-wide sources (`0.0.0.0/0`, `::/0`, `*`, or
+any public range of /8 or wider, including split halves such as `0.0.0.0/1` + `128.0.0.0/1` and
+Azure start/end pairs such as `0.0.0.0`–`127.255.255.255`; IPv6 /16 or wider; private ranges such
+as `10.0.0.0/8` do not count), and for IAM
 documents gaining `"Action": "*"`, `"Resource": "*"`, `"Principal": "*"`, `NotAction`, `iam:PassRole`
 on `*`, or admin managed policies.
 
