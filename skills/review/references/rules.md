@@ -30,10 +30,10 @@ Read this file first, then each family file as you reach that step of the review
 ### 0.1 What is evaluated
 
 Resource rules (D, S, N, I) look only at `resource_changes[]` entries with `mode` = `managed`; data
-sources never produce resource findings. The **kind** comes from `change.actions`: `["no-op"]` or
-empty = no-op; `["create"]` = create; `["update"]` = update; `["delete"]` = delete; `["read"]` =
-read; `["forget"]` = forget; both `delete` and `create` in any order = replace (`["create","delete"]`
-is create_before_destroy); any other combination keeps its own kind (D and S ignore it, N and I treat
+sources never produce resource findings. The **kind** comes from the list in `change.actions`: only
+`no-op` (or an empty list) is a no-op; only `create` is a create; only `update` is an update; only
+`delete` is a delete; only `read` is a read; only `forget` is a forget; both `delete` and `create`,
+in either order, is a replace (with `create` first it is create_before_destroy); any other combination keeps its own kind (D and S ignore it, N and I treat
 it like an update). For a create, `before` is treated as empty; a replace compares `before` and
 `after` like an update.
 
