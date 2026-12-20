@@ -69,22 +69,22 @@ Symbols at the start of each resource block:
 | `./+`, `+/.` | forget then create / create then forget |
 | `<=` | data source read |
 
-Phrases to search for, in priority order (these are the exact strings Terraform prints):
+Phrases to search for, in priority order. Search for the key words shown; Terraform prints them
+inside longer lines.
 
-1. Replacements: `must be replaced` (the attribute carrying the trailing `# forces replacement`
-   comment is the cause), `is tainted, so must be replaced`, `will be replaced, as requested`
-   (a requested replacement), `will be replaced due to changes in replace_triggered_by`.
-2. `will be destroyed` — a plain delete. The **next** line may say why: `# (because <type>.<name>
-   is not in configuration)` (removed, or renamed without a `moved` block), `# (because index [N]
-   is out of range for count)`, `# (because key ["k"] is not in for_each map)`, `# (because
-   resource does not use count)` / `does not use for_each` / `uses count or for_each`, `# (because
-   module.x is not in configuration)`.
-3. The summary line `Plan: X to add, Y to change, Z to destroy.` — if `to add` and `to change` are
-   0 and `to destroy` is everything, this is a destroy plan.
-4. `(known after apply)` on an attribute that forces replacement.
-5. `(sensitive value)` — never ask for or repeat the real value.
-6. `Note: Objects have changed outside of Terraform` — the drift section.
-7. `Warning: Resource targeting is in effect` — a partial plan.
+1. Replacements: the words `must be replaced`; the attribute marked `forces replacement` is the
+   cause. Variants: `is tainted, so must be replaced`; `will be replaced, as requested` (a
+   requested replacement); `will be replaced due to changes in replace_triggered_by`.
+2. A plain delete: the words `will be destroyed`. The line after it may give the reason in
+   brackets: `is not in configuration` (removed, or renamed without a `moved` block, for a resource
+   or a whole module), `is out of range for count`, `is not in for_each map`, or a change between
+   count, for_each and a single instance.
+3. The summary line that starts `Plan:` and counts what is added, changed and destroyed. If nothing
+   is added or changed and everything is destroyed, this is a destroy plan.
+4. `known after apply` on an attribute that forces replacement.
+5. `sensitive value` stands in for a hidden value; never ask for it or repeat it.
+6. `Objects have changed outside of Terraform` opens the drift section.
+7. `Resource targeting is in effect` marks a partial plan.
 
 Then apply the same checks as the JSON path: for each destroyed/replaced resource, rate by tier;
 for updates, look for protection flags turning off (`deletion_protection`, `skip_final_snapshot`,
