@@ -112,6 +112,6 @@ Verdict: **BLOCK** if any CRITICAL; **WARN** if any HIGH; **REVIEW** if any MEDI
 
 ## 4. What not to do
 
-- Do not apply or destroy anything as part of a review. The review is read-only.
+- Do not apply or destroy anything as part of a review. The review itself changes nothing.
 - Do not print sensitive values, even partially.
 - Do not call a plan "safe" because it has no findings; say the rules found nothing destructive, exposing, or privilege-widening, and list what does change.

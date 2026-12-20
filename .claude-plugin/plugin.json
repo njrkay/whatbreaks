@@ -2,7 +2,7 @@
   "name": "whatbreaks",
   "displayName": "WhatBreaks",
   "version": "0.2.0",
-  "description": "Reviews a Terraform, OpenTofu, or Terragrunt plan before you apply it: what is destroyed or replaced (and whether data is lost), what opens to the internet, which protections or IAM limits are loosened, ranked by severity with a fix for each, following a published rule book with a BLOCK / WARN / REVIEW / OK verdict. The review is read-only, and Claude will not apply a plan with a BLOCK verdict until you accept the findings.",
+  "description": "Reviews a Terraform, OpenTofu, or Terragrunt plan before you apply it: what is destroyed or replaced (and whether data is lost), what opens to the internet, which protections or IAM limits are loosened, ranked by severity with a fix for each, following a published rule book with a BLOCK / WARN / REVIEW / OK verdict. The review itself changes nothing; Claude applies a reviewed plan only when you ask, and not a BLOCK plan until you accept the findings.",
   "author": {
     "name": "Karthik Renganathan",
     "url": "https://github.com/njrkay"

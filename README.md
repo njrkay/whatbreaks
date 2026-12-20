@@ -79,7 +79,9 @@ done. Pasted plan text works too, with less detail.
 
 ## Privacy
 
-WhatBreaks has no code, no telemetry and no service behind it. See `PRIVACY.md`.
+WhatBreaks ships no code, has no telemetry and no service behind it. When you ask it to produce or
+apply a plan, Claude runs Terraform on your machine, with your approval for each command. See
+`PRIVACY.md`.
 
 ## License
 

@@ -1,7 +1,7 @@
 # Privacy
 
-WhatBreaks collects nothing. The directory edition contains no code: it is instructions that tell
-Claude how to review a plan. There is no telemetry, no account, and no service behind it.
+WhatBreaks collects nothing. The directory edition ships no code: it is instructions that tell
+Claude how to review a plan, and, when you ask, how to produce or apply one with your approval. There is no telemetry, no account, and no service behind it.
 
 ## What it reads
 
