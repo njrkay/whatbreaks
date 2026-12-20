@@ -89,7 +89,7 @@ if the attribute is sensitive on either side). Fix by title:
 | assumed by any | Name the exact principals (account IDs, role ARNs) and add `aws:PrincipalOrgID` or `sts:ExternalId` |
 | grants public access | If it must be public, serve via a CDN (CloudFront with Origin Access Control) and keep the resource private; else restrict Principal and add `aws:PrincipalOrgID` or `aws:SourceArn` |
 | possibly cross-account | Verify the account is yours/expected; add `sts:ExternalId` or `aws:PrincipalOrgID` |
-| GitHub OIDC | StringLike on the token `:sub` (repo:ORG/REPO:ref:refs/heads/main or the environment form) and StringEquals on `:aud` = the STS audience |
+| GitHub OIDC | StringLike on the token `:sub` (the repository-and-branch form, or the repository-and-environment form) and StringEquals on `:aud` = the STS audience |
 | NotAction or NotResource | Rewrite as an explicit allow-list; use NotAction only in Deny statements |
 | Service-wide | List the specific actions (such as `s3:GetObject`) and scope Resource to the ARNs used |
 | PassRole | Scope `iam:PassRole` to specific role ARNs (or a path) with `iam:PassedToService` conditions |
@@ -139,7 +139,7 @@ or IAP). Exactly `allAuthenticatedUsers`: HIGH (fix: bind specific principals or
   User Access Administrator and Role Based Access Control Administrator; match a
   `role_definition_id` that ends in one of them. Base severity
   from § Broad cloud roles (Azure). Broad scope = `scope` is `/subscriptions/ID` (optional trailing
-  slash, nothing after) or contains `/providers/Microsoft.Management/`: keep the base. Narrower:
+  slash, nothing after) or names a management group (its path goes through the Microsoft management provider): keep the base. Narrower:
   CRITICAL to HIGH, HIGH to MEDIUM, **MEDIUM stays MEDIUM**; a sensitive scope counts as narrow. Fix:
   least-privileged built-in role at the narrowest scope; Owner and User Access Administrator only
   for break-glass identities.
