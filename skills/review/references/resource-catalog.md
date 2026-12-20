@@ -223,22 +223,38 @@ HIGH. All ports / all protocols is CRITICAL.
 
 ## Broad cloud roles
 
-**GCP:** `roles/owner` (CRITICAL), `roles/editor` (HIGH), `roles/iam.securityAdmin` (HIGH),
-`roles/resourcemanager.projectIamAdmin` (HIGH), `roles/resourcemanager.organizationAdmin`
-(CRITICAL), `roles/iam.serviceAccountTokenCreator` (HIGH), `roles/iam.serviceAccountUser` (HIGH),
-`roles/iam.serviceAccountAdmin` (HIGH), `roles/iam.serviceAccountKeyAdmin` (HIGH),
-`roles/storage.admin` (MEDIUM), `roles/compute.admin` (MEDIUM), `roles/container.admin` (MEDIUM),
-`roles/cloudsql.admin` (MEDIUM), `roles/secretmanager.admin` (HIGH)
+GCP role IDs appear in plans with the `roles` prefix and a slash in front of the names below.
 
-**Azure:** `owner` (CRITICAL at subscription/management-group scope, one level lower otherwise),
-`user access administrator` (CRITICAL at subscription/management-group scope, one level lower
-otherwise), `contributor` (HIGH at subscription/management-group scope, one level lower
-otherwise), `role based access control administrator` (CRITICAL at subscription/management-group
-scope, one level lower otherwise), `security admin` (HIGH at subscription/management-group scope,
-one level lower otherwise), `key vault administrator` (HIGH at subscription/management-group
-scope, one level lower otherwise), `storage account contributor` (MEDIUM at
-subscription/management-group scope, one level lower otherwise), `virtual machine contributor`
-(MEDIUM at subscription/management-group scope, one level lower otherwise)
+| GCP role | Severity |
+|---|---|
+| `owner` | CRITICAL |
+| `editor` | HIGH |
+| `iam.securityAdmin` | HIGH |
+| `resourcemanager.projectIamAdmin` | HIGH |
+| `resourcemanager.organizationAdmin` | CRITICAL |
+| `iam.serviceAccountTokenCreator` | HIGH |
+| `iam.serviceAccountUser` | HIGH |
+| `iam.serviceAccountAdmin` | HIGH |
+| `iam.serviceAccountKeyAdmin` | HIGH |
+| `storage.admin` | MEDIUM |
+| `compute.admin` | MEDIUM |
+| `container.admin` | MEDIUM |
+| `cloudsql.admin` | MEDIUM |
+| `secretmanager.admin` | HIGH |
+
+Azure roles are rated at the broad scope (a whole subscription or a management group). At a
+narrower scope, CRITICAL becomes HIGH and HIGH becomes MEDIUM; MEDIUM stays MEDIUM.
+
+| Azure role | Severity at broad scope |
+|---|---|
+| owner | CRITICAL |
+| user access administrator | CRITICAL |
+| role based access control administrator | CRITICAL |
+| contributor | HIGH |
+| security admin | HIGH |
+| key vault administrator | HIGH |
+| storage account contributor | MEDIUM |
+| virtual machine contributor | MEDIUM |
 
 ## Rule identifiers
 

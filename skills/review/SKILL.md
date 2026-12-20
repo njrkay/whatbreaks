@@ -20,8 +20,8 @@ Produce a verdict-first risk review of a plan, then explain in plain language wh
 and give the fix for each finding. The review itself changes nothing: while reviewing, never apply
 or destroy anything, never edit configuration unless the user asks for the fix to be made, and never
 print a value the plan marks as sensitive. Producing a plan, rendering it as JSON, or applying a
-reviewed plan happen only when the user asks, and each command is shown to them for approval first
-(section 1 and section 4).
+reviewed plan happen only when the user asks; ask before running each command (section 1 and
+section 4).
 
 The judgement comes from the rule book, not from intuition. Every finding you report carries the
 rule ID, severity and fix that the rule book (the Markdown files in `references/` whose names start with `rules`) gives it, so two reviews of the same plan

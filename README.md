@@ -21,7 +21,7 @@ catalogued; unknown providers are rated by heuristics. OpenTofu and Terragrunt a
 |---|---|---|
 | Where | Claude directory: chat, Cowork, Claude Code | From the GitHub repository |
 | Rules | Claude applies the WhatBreaks rule book (the `rules` files in the review skill's references) | The same rules, run by a deterministic analyzer |
-| Apply protection | Claude will not apply a BLOCK plan until you accept the findings | A gate in Claude Code that denies apply until the exact plan file was reviewed |
+| Apply protection | Claude is instructed not to apply a BLOCK plan until you accept the findings | A gate in Claude Code that denies apply until the exact plan file was reviewed |
 | Contents | Markdown only | Skills, analyzer, apply gate, tests, evals |
 
 Both editions share the rule IDs, tiers, verdicts and fixes, so a finding means the same thing in
@@ -80,8 +80,8 @@ done. Pasted plan text works too, with less detail.
 ## Privacy
 
 WhatBreaks ships no code, has no telemetry and no service behind it. When you ask it to produce or
-apply a plan, Claude runs Terraform on your machine, with your approval for each command. See
-`PRIVACY.md`.
+apply a plan, Claude runs Terraform on your machine like any other command, so your own permission
+settings decide whether you are asked first. See `PRIVACY.md`.
 
 ## License
 
