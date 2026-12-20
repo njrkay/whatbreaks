@@ -44,14 +44,14 @@ Prefer `for_each` keyed by a stable identifier so future list edits do not shift
 
 ```hcl
 removed {
-  from = aws_s3_bucket.archive
+  from = aws_s3_bucket.records
   lifecycle {
     destroy = false
   }
 }
 ```
 
-Older versions: remove `aws_s3_bucket.archive` from state, then delete the block. Both leave the
+Older versions: remove `aws_s3_bucket.records` from state, then delete the block. Both leave the
 resource unmanaged, so nothing will ever destroy it through Terraform.
 
 ### Replacement forced by an attribute change (`replace_because_cannot_update`)
@@ -80,7 +80,7 @@ Options, in order of preference:
 
 ### Tainted resource (`replace_because_tainted`)
 
-If the resource (for example `aws_instance.app`) is healthy, clear its taint instead of letting
+If the resource (for example `aws_instance.web`) is healthy, clear its taint instead of letting
 the plan replace it.
 
 ### Protect resources that must never be destroyed by a plan
@@ -207,7 +207,7 @@ data "aws_iam_policy_document" "trust" {
 condition {
   test     = "StringLike"
   variable = "<GitHub Actions OIDC issuer>:sub"
-  values   = ["repo:my-org/my-repo:ref:refs/heads/main"]   # or repo:...:environment:prod
+  values   = [var.github_oidc_subject]   # the repository-and-branch (or environment) subject
 }
 condition {
   test     = "StringEquals"
