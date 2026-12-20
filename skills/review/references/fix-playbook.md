@@ -149,7 +149,7 @@ resource "aws_vpc_security_group_ingress_rule" "admin" {
   ip_protocol                  = "tcp"
   from_port                    = 22
   to_port                      = 22
-  referenced_security_group_id = aws_security_group.bastion.id   # instead of cidr_ipv4 = "0.0.0.0/0"
+  referenced_security_group_id = aws_security_group.bastion.id   # instead of an all-IPv4 cidr_ipv4
 }
 ```
 
@@ -158,7 +158,7 @@ resource "aws_vpc_security_group_ingress_rule" "admin" {
 - Public web ports (80/443): terminate on a load balancer or CDN with TLS and a WAF, not on the
   instance's own security group.
 - Databases: `publicly_accessible = false`; connect through the VPC, a bastion, or a proxy.
-- GCP Cloud SQL: remove `0.0.0.0/0` from `authorized_networks`; prefer `private_network` and the
+- GCP Cloud SQL: remove the all-IPv4 (/0) entry from `authorized_networks`; prefer `private_network` and the
   Cloud SQL Auth Proxy.
 - Azure NSG: replace `source_address_prefix = "*"` with specific prefixes or a service tag such as
   `VirtualNetwork` or `AzureLoadBalancer`.

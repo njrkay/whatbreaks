@@ -8,7 +8,7 @@ All kinds except delete, read, no-op, forget. For create, before is empty.
 
 ### 5.1 Is a source the internet?
 
-A string source is **open** when (case-insensitive) it is exactly `0.0.0.0/0`, `::/0`, `*`,
+A string source is **open** when (case-insensitive) it is exactly the all-IPv4 range (all-zero address, prefix /0), the all-IPv6 range (prefix /0), an asterisk,
 `internet` or `any` (Azure `Internet`, `Any`, `*`); or it parses as an IPv4/IPv6 network (host bits
 ignored, so an address with a /8 suffix means its whole first-octet /8; a bare address is a single
 host), is **not** entirely inside one non-internet block, and is /8 or wider (IPv6 /16 or wider).
@@ -34,12 +34,12 @@ the /8 with first octet 100, because it is wider than the shared-address /10 ins
 contains the first RFC 1918 range, because it is wider than that range; the IPv6 global unicast /3;
 any IPv6 /16 outside the blocks above.
 Not open: the RFC 1918 ranges themselves, the "this network" /8, the unique-local /7, the IPv6
-documentation /32, a single public host address, `203.0.113.0/24` (narrower than /8), tags like
+documentation /32, a single public host address, a public /24 (narrower than /8), tags like
 `VirtualNetwork`, security group IDs, null, non-strings.
 
 **Start/end ranges** (WB-N006): split the range into the fewest aligned CIDR blocks; open if any
 block is open. In practice: open when the range covers a whole aligned public /8 (every address with
-that first octet) or summarises to a block wider than /8: a start of `0.0.0.0` with
+that first octet) or summarises to a block wider than /8: a start at the all-zero address with
 an end at the top of the lower half of the space is the lower /1. Unparseable addresses are not
 open.
 
@@ -122,7 +122,7 @@ skipped if unknown; null after never fires. What: "`attr` is A (was B)".
 is truthy, each `authorized_networks[].value` that is open (5.1).
 
 - WB-N004 CRITICAL "Cloud SQL instance reachable from the whole internet": after open networks minus
-  before open networks is non-empty. Fix: remove the `0.0.0.0/0` authorized network; use private IP,
+  before open networks is non-empty. Fix: remove the all-IPv4 (/0) authorized network; use private IP,
   the Cloud SQL Auth Proxy, or specific CIDRs.
 - WB-N005 LOW "Cloud SQL public IP enabled": only if N004 did not fire; `ipv4_enabled` truthy after
   and not before (create counts as not before). Fix: prefer private IP unless external access is
@@ -135,10 +135,10 @@ is truthy, each `authorized_networks[].value` that is open (5.1).
   `azurerm_postgresql_firewall_rule`, `azurerm_mysql_firewall_rule`, `azurerm_mariadb_firewall_rule`,
   `azurerm_sql_firewall_rule`, `azurerm_redis_firewall_rule`.
 - Start = `start_ip_address` or `start_ip`; end = `end_ip_address` or `end_ip`.
-- Fires when (start and end are both `0.0.0.0`, or the range is open per 5.1) and (kind create, or
+- Fires when (start and end are both the all-zero address, or the range is open per 5.1) and (kind create, or
   the start/end pair changed).
-- HIGH for `0.0.0.0` to `0.0.0.0` (Azure-services-only: any Azure tenant's resources can connect).
-  CRITICAL for an open range (`0.0.0.0` to `255.255.255.255`: the entire IPv4 internet; otherwise a
+- HIGH for start and end both the all-zero address (Azure-services-only: any Azure tenant's resources can connect).
+  CRITICAL for an open range (all-zero to all-ones address: the entire IPv4 internet; otherwise a
   wide public slice of the internet).
 - Not: narrow or private ranges; an unchanged rule on update.
 - Fix: restrict to specific client ranges or use private endpoints / VNet rules.

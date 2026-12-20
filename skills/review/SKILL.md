@@ -65,9 +65,9 @@ file as you reach its step, in this order:
    backup retention, versioning, public access blocks, encryption, logging, deletion windows,
    major upgrades applied immediately, services scaled to zero).
 5. **Exposure (WB-N,** `rules-exposure`**).** For every create, update and replace of a type the rule book names (network,
-   database, bucket, function, cluster, load balancer, repository), look for internet-wide sources: `0.0.0.0/0`,
-   `::/0`, `*`, and **any public range of /8 or wider (IPv6 /16 or wider)**, including
-   `0.0.0.0/0` split into halves or quarters and Azure start/end address pairs. Private ranges
+   database, bucket, function, cluster, load balancer, repository), look for internet-wide sources: the all-IPv4 range (all-zero address, prefix /0),
+   the all-IPv6 range (prefix /0), a source of just an asterisk, and **any public range of /8 or wider (IPv6 /16 or wider)**, including
+   the all-IPv4 range split into halves or quarters and Azure start/end address pairs. Private ranges
    such as the RFC 1918 blocks are not internet. Rate by port with the catalog.
 6. **IAM (WB-I,** `rules-iam`**).** For every policy, trust policy, binding and role assignment, compare the
    statements before and after; also check managed-policy attachments, access keys, Kubernetes
