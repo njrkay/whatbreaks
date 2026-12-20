@@ -73,8 +73,8 @@ members and Azure scope. By hand, mask every value you quote. Long values are cu
 ### 0.5 Local account inference (AWS)
 
 Scan every string in `before` and `after` of every `resource_changes` entry (all modes) for ARNs
-shaped `arn:aws<partition>:<service>:<region>:<12 digits>:` (service and region may be empty, as in
-`arn:aws:iam::123456789012:root`). The **local account** is the 12-digit account seen most often
+made of the `arn` prefix, the partition, a service, a region and a 12-digit account ID, separated by
+colons (the region may be empty, as in the IAM ARN of an account's root user). The **local account** is the 12-digit account seen most often
 (tie: the first seen); none if no ARN carries one. Used by the IAM principal checks (6.1): the
 local root as sole principal is INFO, and the local account is never reported as trusted
 cross-account. With no local account, account titles add "(possibly cross-account)".

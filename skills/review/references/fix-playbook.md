@@ -67,7 +67,7 @@ Options, in order of preference:
    ```
 3. If the change is required on a data-tier resource: snapshot, then either restore into the new
    resource or do a blue-green cut-over. For AWS RDS use `snapshot_identifier` on the new instance.
-   Note: a restore keeps the snapshot's master username, so a different admin login is better
+   Mind that a restore keeps the snapshot's master username, so a different admin login is better
    created in SQL than by replacing the instance.
 4. Shorten the outage on outage-tier resources:
    ```hcl
@@ -193,7 +193,7 @@ data "aws_iam_policy_document" "trust" {
     actions = ["sts:AssumeRole"]
     principals {
       type        = "AWS"
-      identifiers = ["arn:aws:iam::123456789012:role/deployer"]
+      identifiers = [aws_iam_role.deployer.arn]
     }
     condition {
       test     = "StringEquals"

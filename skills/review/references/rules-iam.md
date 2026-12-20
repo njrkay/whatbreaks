@@ -135,9 +135,9 @@ or IAP). Exactly `allAuthenticatedUsers`: HIGH (fix: bind specific principals or
   the narrowest predefined role, scoped to the resource rather than the project.
 - **Azure** (`azurerm_role_assignment`, create or update, not replace): role =
   `role_definition_name` lower-cased, or if empty the built-in GUID ending `role_definition_id`:
-  `8e3af657-a8ff-443c-a75c-2fe8c4bcb635` owner, `b24988ac-6180-42a0-ab88-20f7382dd24c` contributor,
-  `18d7d88d-d35e-4fb5-a5c3-7773c20a72d9` user access administrator,
-  `f58310d9-a9f6-439a-9e8d-f62e7b41a168` role based access control administrator. Base severity
+  the built-in role definition IDs (the fixed GUIDs Azure publishes) of Owner, Contributor,
+  User Access Administrator and Role Based Access Control Administrator; match a
+  `role_definition_id` that ends in one of them. Base severity
   from § Broad cloud roles (Azure). Broad scope = `scope` is `/subscriptions/ID` (optional trailing
   slash, nothing after) or contains `/providers/Microsoft.Management/`: keep the base. Narrower:
   CRITICAL to HIGH, HIGH to MEDIUM, **MEDIUM stays MEDIUM**; a sensitive scope counts as narrow. Fix:
