@@ -2,16 +2,13 @@
 
 The complete rule set for reviewing a plan in JSON form (the JSON rendering of a saved plan file),
 applied by reading the JSON. Every finding carries the rule ID, severity and fix given here, so two
-reviews of the same plan reach the same verdict. These are the exact rules of the WhatBreaks 0.2.0
-analyzer, written out for review by hand.
+reviews of the same plan reach the same verdict. These are the same rules the full edition's
+analyzer applies, written out for review by hand.
 
-Look things up in the companion references rather than repeating them:
-`resource-catalog.md` (tiers: § Data tier, § Outage tier, § Versioned tier, § Trivial tier,
-§ Heuristics for types not listed; § Ports treated as admin/database ports; § IAM actions treated as
-privilege-escalation capable; § Broad cloud roles), `reading-a-plan.md` (JSON keys, `action_reason`
-meanings), `fix-playbook.md` (`moved`, `removed`, `lifecycle` and other snippets).
-
----
+Look things up in the companion references rather than repeating them: the resource catalog (tiers
+by resource type, the heuristics for types not listed, admin and database ports, IAM actions that
+allow escalation, broad cloud roles), the plan-reading guide (JSON keys and action reasons) and the
+fix playbook (moved, removed, lifecycle and other snippets).
 
 ## Where each family lives
 
@@ -98,8 +95,6 @@ A delete is paired as a likely rename when all hold:
 A paired delete becomes WB-D002 "Destroy and recreate TYPE (looks like a rename)" with the rename
 fix. Severity is **not** lowered. The paired create gets no destructive finding.
 
----
-
 ## 1. Findings, verdict, ordering
 
 A finding has rule ID, severity, category, address (`(plan)` for plan level), type, action, title,
@@ -119,8 +114,6 @@ findings and counted the rest as omitted.
 
 **Other changes:** managed, non-no-op changes whose address is in no finding, grouped create,
 update, replace, delete, forget, at most 12 addresses per group then "+N more".
-
----
 
 ## 7. WB-X000: a resource you cannot evaluate
 

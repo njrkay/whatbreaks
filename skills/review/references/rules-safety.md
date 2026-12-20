@@ -102,4 +102,3 @@ protection." Create: after differs from safe **and** the table severity is HIGH 
 disabled" at MEDIUM; fix "Create LABEL enabled unless there is a documented reason not to." MEDIUM
 and LOW controls never fire on create.
 
----

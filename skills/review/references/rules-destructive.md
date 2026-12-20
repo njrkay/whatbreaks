@@ -17,8 +17,6 @@ outage or default.
 | WB-P005 | Drift detected | INFO | `resource_drift` is a non-empty list; list first 8 addresses, and separately drift entries with actions exactly `["delete"]` as "no longer exist" (first 5) | Keep the manual changes (`ignore_changes` or update config) or let this apply revert them. |
 | WB-P006 | N resource(s) imported into state | INFO | any entry (any mode) with non-empty `importing` inside `change`; list first 6 | Compare imported attributes with the configuration after apply. |
 
----
-
 ## 3. Destructive rules (WB-D)
 
 ### WB-D001 / WB-D002: Destroy TYPE
@@ -88,4 +86,3 @@ Kind forget (a `removed` block). LOW always. The resource becomes unmanaged: no 
 never destroyed through Terraform. Fix: confirm that is intended; to destroy it instead, delete the
 `removed` block and remove the resource from configuration.
 
----

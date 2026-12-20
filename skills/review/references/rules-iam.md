@@ -159,4 +159,3 @@ CRITICAL if a subject name starts with `system:authenticated` or `system:unauthe
 roles to specific groups or service accounts, never to `system:authenticated` or
 `system:unauthenticated`.
 
----

@@ -149,4 +149,3 @@ is truthy, each `authorized_networks[].value` that is open (5.1).
 `private` = false and (create or before not false); skipped if `visibility` is unknown. HIGH. Fix:
 confirm no secrets or private history are in the repository before making it public.
 
----
