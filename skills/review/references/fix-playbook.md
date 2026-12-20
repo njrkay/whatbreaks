@@ -51,7 +51,7 @@ removed {
 }
 ```
 
-Older versions: `terraform state rm aws_s3_bucket.archive` (then delete the block). Both leave the
+Older versions: remove `aws_s3_bucket.archive` from state, then delete the block. Both leave the
 resource unmanaged, so nothing will ever destroy it through Terraform.
 
 ### Replacement forced by an attribute change (`replace_because_cannot_update`)
@@ -80,9 +80,8 @@ Options, in order of preference:
 
 ### Tainted resource (`replace_because_tainted`)
 
-```bash
-terraform untaint aws_instance.app
-```
+If the resource (for example `aws_instance.app`) is healthy, clear its taint instead of letting
+the plan replace it.
 
 ### Protect resources that must never be destroyed by a plan
 
@@ -97,10 +96,10 @@ production databases, state buckets, and KMS keys.
 
 ### A destroy plan when you expected changes
 
-Stop and check, in this order: the workspace (`terraform workspace show`), the backend/state file
+Stop and check, in this order: the selected workspace, the backend/state file
 the configuration points at, whether the state is empty or missing, and whether an empty or wrong
 directory was planned. Never "fix" a missing state by applying; recover the state first
-(`terraform state pull` from the correct backend, or restore a backup).
+(read it from the correct backend, or restore a backup).
 
 ## Safety mechanisms
 
@@ -172,7 +171,7 @@ resource "aws_vpc_security_group_ingress_rule" "admin" {
 statement {
   sid       = "ReadArtifacts"
   actions   = ["s3:GetObject", "s3:ListBucket"]
-  resources = [aws_s3_bucket.artifacts.arn, "${aws_s3_bucket.artifacts.arn}/*"]
+  resources = [aws_s3_bucket.artifacts.arn, format("%s/*", aws_s3_bucket.artifacts.arn)]
 }
 
 # iam:PassRole scoped to the roles that may be passed, and to the service that receives them
@@ -182,9 +181,11 @@ statement {
   condition {
     test     = "StringEquals"
     variable = "iam:PassedToService"
-    values   = ["ecs-tasks.amazonaws.com"]
+    values   = ["<ECS tasks service principal>"]
   }
 }
+
+# Placeholders in angle brackets: put in the real service principal or OIDC issuer.
 
 # Trust policy: name the principal and add a condition
 data "aws_iam_policy_document" "trust" {
@@ -205,13 +206,13 @@ data "aws_iam_policy_document" "trust" {
 # GitHub Actions OIDC: always constrain sub
 condition {
   test     = "StringLike"
-  variable = "token.actions.githubusercontent.com:sub"
+  variable = "<GitHub Actions OIDC issuer>:sub"
   values   = ["repo:my-org/my-repo:ref:refs/heads/main"]   # or repo:...:environment:prod
 }
 condition {
   test     = "StringEquals"
-  variable = "token.actions.githubusercontent.com:aud"
-  values   = ["sts.amazonaws.com"]
+  variable = "<GitHub Actions OIDC issuer>:aud"
+  values   = ["<STS service principal>"]
 }
 ```
 
@@ -225,14 +226,13 @@ condition {
 - Static credentials (`aws_iam_access_key`, `google_service_account_key`): replace with roles or
   workload identity federation; if unavoidable, rotate and never expose them through outputs.
 
-## The safe apply workflow (what the apply gate enforces)
+## The safe apply workflow
 
-```bash
-terraform plan -out=tfplan            # or: tofu plan -out=tfplan
-terraform show -json tfplan > plan.json
-# review: /whatbreaks:review tfplan
-terraform apply tfplan                # applies exactly what was reviewed
-```
+1. Save the plan to a file, for example `tfplan` (the same with OpenTofu).
+2. Render that saved file as indented JSON.
+3. Review it: `/whatbreaks:review tfplan`.
+4. Apply that saved file, and only that file, unless the verdict is BLOCK and the findings have not
+   been accepted: it applies exactly what was reviewed.
 
-A saved plan is the only way to guarantee the apply does what the review looked at. Running
-`terraform apply` again later re-plans against whatever changed in the meantime.
+A saved plan is the only way to guarantee the apply does what the review looked at. Applying
+without a saved plan later re-plans against whatever changed in the meantime.

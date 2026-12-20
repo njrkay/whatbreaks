@@ -1,4 +1,0 @@
-schema_version: "1.1"
-name: iam-admin-wildcard
-context:
-  add_dirs: [resources]

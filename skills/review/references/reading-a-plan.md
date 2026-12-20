@@ -1,11 +1,10 @@
 # Reading a Terraform / OpenTofu plan by hand
 
-Use this when the analyzer script cannot run (no Python on the machine, or the person pasted
-the human-readable plan text rather than JSON). The rules below are the same ones the script
-applies; work through them in order and rate each finding with the tiers in
+Use this with the rule book (`rules` and its family files) for every review: it explains the plan JSON and the human-readable plan
+text. The rules below are the same ones the rule book defines; work through them in order and rate each finding with the tiers in
 `resource-catalog.md`.
 
-## 1. Plan JSON (`terraform show -json <planfile>`)
+## 1. Plan JSON (the JSON rendering of a saved plan)
 
 Top-level keys that matter:
 
@@ -19,7 +18,7 @@ Top-level keys that matter:
 | `resource_changes[].deposed` | Set when the entry cleans up an object left behind by an earlier create-before-destroy. Low risk. |
 | `resource_drift[]` | Resources that changed outside Terraform since the last apply. Same shape as `resource_changes`. |
 | `output_changes` | Outputs that change; sensitive ones are flagged. |
-| `complete` | `false` means the plan does not cover the whole configuration: `-target`/`-exclude` was used, or some changes were deferred. |
+| `complete` | `false` means the plan does not cover the whole configuration: targeting or exclusion was used, or some changes were deferred. |
 | `errored` | `true` means planning failed; nothing should be applied. |
 | `applyable` | `false` when there is nothing to apply or the plan cannot be applied. |
 
@@ -29,7 +28,7 @@ Top-level keys that matter:
 |---|---|---|
 | `["no-op"]` | Nothing changes | ignore |
 | `["read"]` | A data source is read (often deferred to apply time) | ignore |
-| `["create"]` | New resource | check exposure/IAM rules only |
+| `["create"]` | New resource | check safety, exposure and IAM rules |
 | `["update"]` | In-place change | check safety/exposure/IAM rules |
 | `["delete"]` | Destroyed | destructive: tier severity |
 | `["delete","create"]` | **Replaced, delete first** — downtime between the two | destructive: tier severity; note the downtime |
@@ -41,8 +40,8 @@ Top-level keys that matter:
 | Reason | What it really means | Typical fix |
 |---|---|---|
 | `replace_because_cannot_update` | A ForceNew attribute changed (the one in `replace_paths`) | revert it, `ignore_changes`, or migrate data first |
-| `replace_because_tainted` | Resource was tainted | `terraform untaint` if it is healthy |
-| `replace_by_request` | `-replace=` flag was used | confirm the address |
+| `replace_because_tainted` | Resource was tainted | clear the taint if it is healthy |
+| `replace_by_request` | a replacement was requested | confirm the address |
 | `replace_by_triggers` | `replace_triggered_by` fired | check the trigger |
 | `delete_because_no_resource_config` | Block removed from config, **or renamed/moved without a `moved` block** | `moved` block if renamed; `removed` block to keep it running unmanaged |
 | `delete_because_wrong_repetition` | Switched between `count`, `for_each`, and single instance | `moved` blocks per index/key |
@@ -52,9 +51,10 @@ Top-level keys that matter:
 
 **Rename detection:** a `delete` with `delete_because_no_resource_config` next to a `create` of the
 same type whose `after` matches the deleted `before` (same name/identifier attributes) is almost
-always a rename. Propose the exact `moved` block instead of letting it destroy and recreate.
+always a rename (also check `delete_because_no_module` deletes; the exact test is in the rule book,
+§0.6 Rename detection). Propose the exact `moved` block instead of letting it destroy and recreate.
 
-## 2. Human-readable plan text (pasted from `terraform plan`)
+## 2. Human-readable plan text (pasted plan output)
 
 Symbols at the start of each resource block:
 
@@ -73,7 +73,7 @@ Phrases to search for, in priority order (these are the exact strings Terraform 
 
 1. Replacements: `must be replaced` (the attribute carrying the trailing `# forces replacement`
    comment is the cause), `is tainted, so must be replaced`, `will be replaced, as requested`
-   (`-replace`), `will be replaced due to changes in replace_triggered_by`.
+   (a requested replacement), `will be replaced due to changes in replace_triggered_by`.
 2. `will be destroyed` — a plain delete. The **next** line may say why: `# (because <type>.<name>
    is not in configuration)` (removed, or renamed without a `moved` block), `# (because index [N]
    is out of range for count)`, `# (because key ["k"] is not in for_each map)`, `# (because
@@ -90,9 +90,9 @@ Then apply the same checks as the JSON path: for each destroyed/replaced resourc
 for updates, look for protection flags turning off (`deletion_protection`, `skip_final_snapshot`,
 `force_destroy`, `backup_retention_period`, public-access-block flags, `enable_logging`), for
 security-group / firewall / NSG rules gaining internet-wide sources (`0.0.0.0/0`, `::/0`, `*`, or
-any public range of /8 or wider, including split halves such as `0.0.0.0/1` + `128.0.0.0/1` and
-Azure start/end pairs such as `0.0.0.0`–`127.255.255.255`; IPv6 /16 or wider; private ranges such
-as `10.0.0.0/8` do not count), and for IAM
+any public range of /8 or wider, including the whole space split into /1 halves and Azure
+start/end pairs that span a /8 or more; IPv6 /16 or wider; private ranges such as the RFC 1918
+blocks do not count), and for IAM
 documents gaining `"Action": "*"`, `"Resource": "*"`, `"Principal": "*"`, `NotAction`, `iam:PassRole`
 on `*`, or admin managed policies.
 
@@ -100,16 +100,18 @@ on `*`, or admin managed policies.
 
 | Severity | Use for |
 |---|---|
-| CRITICAL | Data loss (data-tier delete/replace), destroy plans, public database/bucket/role, admin-equivalent IAM, admin port open to the world, plan errored |
-| HIGH | Outage-tier delete/replace, protections turned off, service-wide IAM wildcards, non-web ports open to the world, partial plan, large blast radius |
+| CRITICAL | Data loss (data-tier delete/replace), most destroy plans, public database/bucket/role, admin-equivalent IAM, admin port open to the world, plan errored |
+| HIGH | Outage-tier delete/replace, most protections turned off, backups cut to zero, service-wide IAM wildcards, non-web ports open to the world, partial plan, large blast radius |
 | MEDIUM | Default-tier delete/replace, reduced backups, cross-account trust, internet-facing LB, long-lived credentials |
 | LOW | Trivial-tier delete/replace, public web ports only, `forget` |
 | INFO | Drift summary, pre-existing issues not introduced by this plan |
+
+This table is a summary; the rule book decides the exact severity of each finding.
 
 Verdict: **BLOCK** if any CRITICAL; **WARN** if any HIGH; **REVIEW** if any MEDIUM; otherwise **OK**.
 
 ## 4. What not to do
 
-- Do not run `terraform apply` or `terraform destroy` as part of a review. The review is read-only.
+- Do not apply or destroy anything as part of a review. The review is read-only.
 - Do not print sensitive values, even partially.
-- Do not call a plan "safe" because it has no findings; say the automated rules found nothing destructive, exposing, or privilege-widening, and list what does change.
+- Do not call a plan "safe" because it has no findings; say the rules found nothing destructive, exposing, or privilege-widening, and list what does change.

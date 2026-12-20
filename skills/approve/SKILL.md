@@ -1,62 +1,53 @@
 ---
 name: approve
 description: >-
-  Records the user's explicit decision to apply a plan whose review verdict was BLOCK, so the
-  whatbreaks apply gate lets `terraform apply <plan-file>` through; `--revoke` removes it. Runs
-  only when the user types /whatbreaks:approve. Never invoke this on your own initiative, to get
-  past the apply gate, or because a plan looks fine.
-argument-hint: "<plan-file> [--revoke]"
+  Records, in this conversation, the user's explicit decision to apply a saved plan whose
+  WhatBreaks review verdict was BLOCK, so that you may apply that exact plan file when they ask.
+  Runs only when the user types /whatbreaks:approve. Never invoke this on your own initiative, to
+  get past a BLOCK, or because a plan looks fine.
+argument-hint: "<plan-file> [revoke]"
 disable-model-invocation: true
-allowed-tools: >-
-  Read
-  Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/approve_plan.py *)
+allowed-tools: Read
 ---
 
 # Approve a blocked plan for apply
 
-The apply gate denies `terraform apply <file>` when the review of that file ended in **BLOCK**.
-This skill records that the person accepts the risk. It exists so that the decision is theirs and
-explicit, not the model's.
+A BLOCK verdict means you do not apply that plan. This command records that the person accepts the
+risk, so the decision is theirs and explicit, not yours.
 
-If `$ARGUMENTS` contains `--revoke`, skip to **Revoke**.
+If the argument contains the word `revoke`, skip to **Revoke**.
 
 ## Before recording an approval
 
-1. Identify the plan file (`$ARGUMENTS`, or the file from the most recent review in this session).
+1. Identify the plan file: the argument, or the file from the most recent review in this
+   conversation.
 2. Restate the critical findings from that review in one or two lines each: what is destroyed,
-   replaced, exposed, or widened. If the review is not in this conversation, run
-   `/whatbreaks:review <plan-file>` first and stop there.
+   replaced, exposed, or widened, with the rule IDs. If the review is not in this conversation,
+   run `/whatbreaks:review <plan-file>` first and stop there.
 3. Confirm the person has explicitly accepted these consequences **in this conversation** ("yes,
    destroy it, we have a snapshot", "go ahead, the bucket is meant to be public"). A general
    "apply it" given before the findings were shown does not count; ask once, plainly, and wait.
-4. Never approve on your own initiative, never as a workaround for the gate, and never because the
-   plan "looks fine" — a BLOCK verdict is the whole reason this step exists.
+4. Never approve on your own initiative, never as a workaround, and never because the plan "looks
+   fine": a BLOCK verdict is the whole reason this step exists.
 
 ## Record it
 
-```bash
-python3 ${CLAUDE_SKILL_DIR}/scripts/approve_plan.py <plan-file> --marker-dir "${CLAUDE_PLUGIN_DATA}/reviews" --reason "<the user's words, briefly>"
-```
+Write one line in your reply, so it stays in the conversation:
 
-- The script refuses a plan that has no review marker. Do not add `--force` unless the user
-  explicitly says to approve an unreviewed plan and understands nothing was checked.
-- The approval is tied to the SHA-256 of that exact file. A new `terraform plan` produces a new
-  file that needs its own review, and re-running `/whatbreaks:review` on this file resets the
-  approval.
-- After recording, tell the person that `terraform apply <plan-file>` is now allowed for that
-  file. Do not run the apply unless they ask for it.
+`Approved for apply: <plan-file> — BLOCK accepted by the user: "<their words, briefly>".`
+
+- The approval covers that exact saved plan file, as it was when reviewed, and nothing else. If any
+  plan is written to that path afterwards, the approval is void and the new plan needs its own
+  review; reviewing this file again also cancels the approval.
+- Then tell the person the plan file may now be applied when they ask. Do not apply it unless they
+  ask for it.
 
 ## Revoke
 
-```bash
-python3 ${CLAUDE_SKILL_DIR}/scripts/approve_plan.py <plan-file> --marker-dir "${CLAUDE_PLUGIN_DATA}/reviews" --revoke
-```
-
-Removes the marker (review and approval), so the next apply is denied until the plan is reviewed
-again. Use it when the person changes their mind or the situation changed. `--list` shows the
-markers that exist.
+Write `Approval revoked: <plan-file>.` and treat the plan as blocked again until it is reviewed.
+Use it when the person changes their mind or the situation changed.
 
 ## Where this works
 
-Claude Code and Cowork, where the apply gate hook runs and `${CLAUDE_PLUGIN_DATA}` exists. In chat
-on claude.ai there is no gate and nothing to approve; say so.
+Claude Code and Cowork, where you can apply a plan for the user. In Claude chat on the web or in
+the app nothing is applied, so there is nothing to approve; say so.

@@ -1,8 +1,8 @@
 # Resource catalog: how destroy and replace are rated
 
-Generated from `scripts/analyze_plan.py` by `tests/gen_reference.py`. Do not edit by hand.
+Kept in step with the full edition's analyzer.
 
-The analyzer rates a **delete** or **replace** of a managed resource by the tier of its type. Use the same tiers when reviewing a plan by hand (for example a pasted text plan).
+The rule book rates a **delete** or **replace** of a managed resource by the tier of its type. Use the same tiers when reviewing a plan by hand (for example a pasted text plan).
 
 | Tier | Delete / replace severity | Meaning |
 |---|---|---|
@@ -16,10 +16,10 @@ The analyzer rates a **delete** or **replace** of a managed resource by the tier
 
 A type absent from every list is rated by whole tokens of its name after the provider prefix (so `aws_route_table_association` is a sub-resource, not a `table`, and `vault_token` is not a vault):
 
+- **trivial** first, if the name starts with: `random_`, `time_`, `local_`, `tls_`, `archive_`, `external_`, `http_`
 - **default** if the name ends with a sub-resource suffix: `_policy`, `_iam_member`, `_iam_binding`, `_iam_policy`, `_association`, `_attachment`, `_configuration`, `_notification`, `_rule`, `_rules`, `_access_policy`, `_subnet_group`, `_option_group`, `_parameter_group`, `_event_subscription`, `_acl`, `_cors_configuration`, `_logging`, `_metric`, `_versioning`, `_website_configuration`, `_ownership_controls`, `_target`, `_lifecycle_configuration`, `_tag`, `_tags`, `_label`, `_labels`, `_setting`, `_settings`, `_route`, `_mapping`, `_permission`, `_permissions`, `_assignment`, `_member`, `_membership`, `_binding`, `_alias`, `_grant`, `_sink`, `_export`, `_condition`
 - **data** if a token is one of: `backup`, `bigtable`, `bucket`, `cache`, `collection`, `database`, `datastore`, `db`, `disk`, `dynamodb`, `filesystem`, `firestore`, `index`, `keyspace`, `kms`, `ledger`, `snapshot`, `spanner`, `table`, `volume`, `warehouse`, or the name contains `file_system`, `storage_account`, `kms_key`, `crypto_key`, `key_ring`, `user_pool`
 - **outage** if a token is one of: `address`, `api`, `app`, `certificate`, `cluster`, `deployment`, `distribution`, `domain`, `eip`, `endpoint`, `firewall`, `function`, `gateway`, `identity`, `instance`, `job`, `lb`, `network`, `pipeline`, `project`, `queue`, `registry`, `repository`, `role`, `secret`, `server`, `service`, `stream`, `subnet`, `topic`, `vm`, `vpc`, `workspace`, `zone`, or the name contains `node_pool`, `node_group`, `load_balancer`, `security_group`, `stateful_set`
-- **trivial** if the name starts with: `random_`, `time_`, `local_`, `tls_`, `archive_`, `external_`, `http_`
 - otherwise **default**.
 
 ## Data tier (CRITICAL)
@@ -28,7 +28,7 @@ A type absent from every list is rated by whole tokens of its name after the pro
 
 **Google Cloud:** `google_alloydb_cluster`, `google_alloydb_instance`, `google_artifact_registry_repository`, `google_bigquery_dataset`, `google_bigquery_table`, `google_bigtable_instance`, `google_bigtable_table`, `google_compute_disk`, `google_compute_region_disk`, `google_dns_managed_zone`, `google_filestore_instance`, `google_firestore_database`, `google_kms_crypto_key`, `google_kms_key_ring`, `google_memorystore_instance`, `google_project`, `google_redis_cluster`, `google_redis_instance`, `google_secret_manager_secret`, `google_spanner_database`, `google_spanner_instance`, `google_sql_database`, `google_sql_database_instance`, `google_storage_bucket`
 
-**Azure:** `azurerm_container_registry`, `azurerm_cosmosdb_account`, `azurerm_cosmosdb_mongo_database`, `azurerm_cosmosdb_sql_database`, `azurerm_data_lake_store`, `azurerm_dns_zone`, `azurerm_key_vault`, `azurerm_kusto_cluster`, `azurerm_log_analytics_workspace`, `azurerm_managed_disk`, `azurerm_mariadb_server`, `azurerm_mssql_database`, `azurerm_mssql_managed_instance`, `azurerm_mssql_server`, `azurerm_mysql_flexible_server`, `azurerm_mysql_server`, `azurerm_netapp_volume`, `azurerm_postgresql_flexible_server`, `azurerm_postgresql_server`, `azurerm_private_dns_zone`, `azurerm_recovery_services_vault`, `azurerm_redis_cache`, `azurerm_resource_group`, `azurerm_storage_account`, `azurerm_storage_container`, `azurerm_storage_share`, `azurerm_synapse_workspace`
+**Azure:** `azurerm_container_registry`, `azurerm_cosmosdb_account`, `azurerm_cosmosdb_mongo_database`, `azurerm_cosmosdb_sql_database`, `azurerm_data_lake_store`, `azurerm_dns_zone`, `azurerm_key_vault`, `azurerm_kusto_cluster`, `azurerm_log_analytics_workspace`, `azurerm_managed_disk`, `azurerm_mariadb_server`, `azurerm_mssql_database`, `azurerm_mssql_managed_instance`, `azurerm_mssql_server`, `azurerm_mysql_flexible_server`, `azurerm_mysql_server`, `azurerm_netapp_volume`, `azurerm_postgresql_flexible_server`, `azurerm_postgresql_server`, `azurerm_private_dns_zone`, `azurerm_recovery_services_vault`, `azurerm_redis_cache`, `azurerm_resource_group`, `azurerm_storage_account`, `azurerm_storage_container`, `azurerm_storage_share`, `azurerm_synapse_workspace` At a narrower scope CRITICAL becomes HIGH and HIGH becomes MEDIUM; MEDIUM stays MEDIUM.
 
 **Kubernetes:** `kubernetes_namespace`, `kubernetes_namespace_v1`, `kubernetes_persistent_volume`, `kubernetes_persistent_volume_claim`, `kubernetes_persistent_volume_claim_v1`, `kubernetes_persistent_volume_v1`
 
@@ -62,7 +62,7 @@ A type absent from every list is rated by whole tokens of its name after the pro
 
 **Other providers:** `local_file`, `local_sensitive_file`, `null_resource`, `random_id`, `random_integer`, `random_pet`, `random_shuffle`, `random_string`, `random_uuid`, `terraform_data`, `time_offset`, `time_rotating`, `time_sleep`, `time_static`
 
-## Ports treated as admin/database ports (open to the internet, i.e. 0.0.0.0/0 or any public /8 or wider => CRITICAL)
+## Ports treated as admin/database ports (open to the internet, that is `0.0.0.0/0` or any public /8 or wider => CRITICAL)
 
 21 (FTP), 22 (secure shell), 23 (Telnet), 25 (SMTP), 135 (RPC), 137 (NetBIOS), 138 (NetBIOS), 139 (NetBIOS), 445 (SMB), 1433 (MSSQL), 1434 (MSSQL), 1521 (Oracle), 2049 (NFS), 2181 (ZooKeeper), 2375 (Docker), 2376 (Docker), 2379 (etcd), 2380 (etcd), 3306 (MySQL), 3389 (RDP), 4505 (Salt), 4506 (Salt), 5432 (PostgreSQL), 5601 (Kibana), 5900 (VNC), 5984 (CouchDB), 5985 (WinRM), 5986 (WinRM), 6379 (Redis), 6443 (Kubernetes API), 7000 (Cassandra), 7001 (Cassandra), 8020 (HDFS), 8500 (Consul), 9000 (HDFS/MinIO), 9042 (Cassandra), 9092 (Kafka), 9200 (Elasticsearch), 9300 (Elasticsearch), 10250 (kubelet), 11211 (Memcached), 27017 (MongoDB), 27018 (MongoDB), 50070 (Hadoop)
 
@@ -87,4 +87,4 @@ Ports 80 and 443 alone are LOW (normal for an internet-facing endpoint); 3000, 8
 | `WB-N` | network / public exposure |
 | `WB-I` | IAM widening (`WB-I000` = pre-existing, not introduced by this plan) |
 | `WB-P` | plan-level: errored, partial, destroy plan, blast radius, drift, imports |
-| `WB-X` | the analyzer itself failed on a resource; review it by hand |
+| `WB-X` | a resource that could not be evaluated; rated by the rule book, never passed silently |
