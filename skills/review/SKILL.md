@@ -17,8 +17,8 @@ allowed-tools: Read Grep Glob
 # Review a Terraform / OpenTofu plan
 
 Produce a verdict-first risk review of a plan, then explain in plain language what would break,
-and give the fix for each finding. The review itself changes nothing: while reviewing, never apply
-or destroy anything, never edit configuration unless the user asks for the fix to be made, and never
+and give the fix for each finding. Reviewing never changes infrastructure: while reviewing, never
+apply or destroy anything, never edit configuration unless the user asks for the fix to be made, and never
 print a value the plan marks as sensitive. Producing a plan, rendering it as JSON, or applying a
 reviewed plan happen only when the user asks; ask before running each command (section 1 and
 section 4).

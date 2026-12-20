@@ -1,7 +1,8 @@
 # Privacy
 
-WhatBreaks collects nothing. The directory edition ships no code: it is instructions that tell
-Claude how to review a plan, and, when you ask, how to produce or apply one. There is no telemetry, no account, and no service behind it.
+WhatBreaks has no server, account or telemetry, so its author receives none of your data. The
+directory edition contains no code: it is instructions that tell Claude how to review a plan and,
+when you ask, how to produce or apply one.
 
 ## What it reads
 
@@ -17,8 +18,8 @@ Claude how to review a plan, and, when you ask, how to produce or apply one. The
 
 ## What leaves your machine
 
-The plugin has no service of its own and sends nothing anywhere. Two things outside it do what
-they always do:
+The plugin has no service of its own. Your plan still leaves your machine in two ways, as any
+content does when you work with Claude:
 
 - A plan you share with Claude, by pasting, uploading or letting Claude read a file, is processed
   by Claude in your conversation under Anthropic's privacy policy, like anything else you share.
